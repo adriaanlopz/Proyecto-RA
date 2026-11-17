@@ -1,0 +1,7 @@
+irobot-edu-sdk
+opencv-python>=4.7
+numpy
+pillow
+ultralytics
+requests
+python-dotenv

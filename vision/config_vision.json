@@ -1,0 +1,20 @@
+{
+  "fuente": "http://192.168.43.2:8080/video",
+  "calibracion": "calibracion_camara.json",
+  "lado_marca_cm": 15.0,
+  "camara_a_centro_cm": 10.0,
+  "esquinas_tablero": [9, 6],
+  "lado_cuadro_tablero_mm": 25.0,
+  "marcas": {
+    "0": {"nombre": "B", "x": null, "y": null, "theta": null},
+    "1": {"nombre": "E1", "x": null, "y": null, "theta": null},
+    "2": {"nombre": "E2", "x": null, "y": null, "theta": null},
+    "3": {"nombre": "E3", "x": null, "y": null, "theta": null},
+    "4": {"nombre": "E4", "x": null, "y": null, "theta": null},
+    "5": {"nombre": "E5", "x": null, "y": null, "theta": null},
+    "6": {"nombre": "E6", "x": null, "y": null, "theta": null},
+    "7": {"nombre": "E7", "x": null, "y": null, "theta": null},
+    "8": {"nombre": "E8", "x": null, "y": null, "theta": null},
+    "9": {"nombre": "E9", "x": null, "y": null, "theta": null}
+  }
+}
