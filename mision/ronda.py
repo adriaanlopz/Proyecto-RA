@@ -17,7 +17,7 @@ from nucleo.geometria import distancia
 from persecucion.perseguir import perseguir
 from robot import piloto
 from vigilancia.anomalias import Acumulador, coincide, desaparecidas, es_nuevo
-from vigilancia.localizacion import posicion_objeto
+from vigilancia.zona import intrusos_en_zona, objetos_vigilados
 
 
 async def procesar_decisiones(ctx):
@@ -46,9 +46,8 @@ async def _confirmar(ctx, avistamiento, intentos=3):
     for _ in range(intentos):
         observacion = await observar_quieto(ctx)
         pose = await ctx.pose()
-        for objeto in observacion.objetos_quietos(config.CLASES_INTRUSO):
-            punto = posicion_objeto(pose, objeto, config.CAMARA_A_CENTRO_CM)
-            if objeto.clase == avistamiento.clase and punto and \
+        for objeto, punto in objetos_vigilados(ctx.gemelo, pose, observacion):
+            if objeto.clase == avistamiento.clase and \
                     distancia(*punto, avistamiento.x, avistamiento.y) <= config.RADIO_MISMO_OBJETO_CM:
                 avistamiento.anadir(*punto)
                 vistas += 1
@@ -88,13 +87,11 @@ class Ronda:
         self.resumen = {"ronda": numero, "nodos": 0, "nuevos": 0, "desaparecidos": 0, "intrusos": 0, "bloqueos": 0}
 
     def _al_observar(self, pose, observacion):
-        if observacion.intrusos(config.CLASES_INTRUSO):
+        if intrusos_en_zona(self.ctx.gemelo, pose, observacion):
             self.intruso_visto = True
             return True
-        for objeto in observacion.objetos_quietos(config.CLASES_INTRUSO):
-            punto = posicion_objeto(pose, objeto, config.CAMARA_A_CENTRO_CM)
-            if punto:
-                self.vistos.anadir(objeto.clase, *punto)
+        for objeto, punto in objetos_vigilados(self.ctx.gemelo, pose, observacion):
+            self.vistos.anadir(objeto.clase, *punto)
         return False
 
     def _ya_avisado(self, objeto):

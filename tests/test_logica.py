@@ -163,5 +163,40 @@ class Telegram(unittest.TestCase):
         self.assertIsNone(interpretar_actualizacion({"update_id": 2, "message": {"text": "hola"}}))
 
 
+class Zona(unittest.TestCase):
+    def setUp(self):
+        self.gemelo = Gemelo(salas=[{"nombre": "Sala 1", "x0": 0, "y0": -100, "x1": 300, "y1": 100}])
+
+    def test_ignora_lo_que_esta_fuera_del_museo(self):
+        from nucleo.tipos import Observacion
+        from vigilancia.zona import intrusos_en_zona, objetos_vigilados
+        robot = Pose(250, 0, 0)
+        observacion = Observacion(0.0, [], [
+            ObjetoVisto("persona", 0.0, 30.0),
+            ObjetoVisto("persona", 0.0, 200.0),
+            ObjetoVisto("mochila", 0.0, 20.0),
+            ObjetoVisto("mochila", 0.0, 300.0),
+        ])
+        dentro = intrusos_en_zona(self.gemelo, robot, observacion)
+        self.assertEqual(len(dentro), 1)
+        self.assertAlmostEqual(dentro[0][1][0], 290.0)
+        self.assertEqual(len(objetos_vigilados(self.gemelo, robot, observacion)), 1)
+
+    def test_marcas_propias_y_clases_ignoradas(self):
+        import config
+        from nucleo.tipos import Observacion
+        from vigilancia.zona import marca_propia, objetos_vigilados
+        self.assertTrue(marca_propia(3))
+        self.assertFalse(marca_propia(42))
+        anterior = config.CLASES_IGNORADAS
+        config.CLASES_IGNORADAS = ("silla",)
+        try:
+            observacion = Observacion(0.0, [], [ObjetoVisto("silla", 0.0, 50.0), ObjetoVisto("jarrón", 0.0, 50.0)])
+            vigilados = objetos_vigilados(self.gemelo, Pose(100, 0, 0), observacion)
+            self.assertEqual([o.clase for o, _ in vigilados], ["jarrón"])
+        finally:
+            config.CLASES_IGNORADAS = anterior
+
+
 if __name__ == "__main__":
     unittest.main()
