@@ -12,7 +12,7 @@ from nucleo.tipos import Pose
 from mision.acciones import barrido, ir_a_nodo, ir_a_punto, ver_marca
 from robot import piloto
 from vigilancia.anomalias import Acumulador
-from vigilancia.localizacion import posicion_objeto
+from vigilancia.zona import en_zona, marca_propia, objetos_vigilados
 
 
 def _media(estimaciones):
@@ -40,7 +40,11 @@ class Exploracion:
         rumbos = []
         for pose, observacion in vistas:
             for marca in observacion.marcas:
+                if not marca_propia(marca.id):
+                    continue
                 mx, my, mt = marca_en_mapa(pose, marca, config.CAMARA_A_CENTRO_CM)
+                if not en_zona(ctx.gemelo, (mx, my), margen=80.0):
+                    continue
                 base = grafo.nodos["BASE"]
                 if marca.id == config.MARCA_BASE and actual == "BASE" and base.marca is None:
                     base.marca, base.marca_x, base.marca_y, base.marca_theta = marca.id, mx, my, mt
@@ -57,10 +61,8 @@ class Exploracion:
                     real = pose_desde_marca(marca, conocido.marca_x, conocido.marca_y, conocido.marca_theta,
                                             config.CAMARA_A_CENTRO_CM, theta_aprox=pose.theta)
                     rumbos.append(normalizar_angulo(real.theta - pose.theta))
-            for objeto in observacion.objetos_quietos(config.CLASES_INTRUSO):
-                punto = posicion_objeto(pose, objeto, config.CAMARA_A_CENTRO_CM)
-                if punto:
-                    self.referencia.anadir(objeto.clase, *punto)
+            for objeto, punto in objetos_vigilados(ctx.gemelo, pose, observacion):
+                self.referencia.anadir(objeto.clase, *punto)
         return rumbos
 
     async def _corregir_rumbo(self, rumbos):

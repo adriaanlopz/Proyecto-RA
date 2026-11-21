@@ -9,7 +9,7 @@ from avisos.plano import dibujar_plano
 from nucleo.geometria import distancia
 from persecucion.protocolo import EstadoPersecucion, Parametros, ProtocoloPersecucion
 from robot.base import ANGULOS_IR
-from vigilancia.localizacion import posicion_objeto
+from vigilancia.zona import intrusos_en_zona
 
 MOTIVOS = {
     "descartado": "falsa alarma, el movimiento no se ha confirmado",
@@ -19,9 +19,9 @@ MOTIVOS = {
 }
 
 
-def _elegir(intrusos):
-    conocidos = [o for o in intrusos if o.distancia is not None]
-    return min(conocidos, key=lambda o: o.distancia) if conocidos else (intrusos[0] if intrusos else None)
+def _elegir(candidatos):
+    """El intruso más cercano de los que están dentro del museo: [(objeto, punto)] → (objeto, punto) o None."""
+    return min(candidatos, key=lambda c: c[0].distancia) if candidatos else None
 
 
 async def _avisar_inicio(ctx, clase, punto, pose):
@@ -51,13 +51,13 @@ async def perseguir(ctx):
     while True:
         observacion = await ctx.percepcion.observar(quieto=protocolo.estado == EstadoPersecucion.CONFIRMANDO)
         pose = await ctx.pose()
-        objetivo = _elegir(observacion.intrusos(config.CLASES_INTRUSO))
+        elegido = _elegir(intrusos_en_zona(gemelo, pose, observacion))
         medida = None
-        if objetivo:
+        if elegido:
+            objetivo, punto = elegido
             clase = objetivo.clase
             medida = (objetivo.rumbo, objetivo.distancia)
-            punto = posicion_objeto(pose, objetivo, config.CAMARA_A_CENTRO_CM)
-            if punto and (not trayectoria or distancia(*trayectoria[-1], *punto) > 8.0):
+            if not trayectoria or distancia(*trayectoria[-1], *punto) > 8.0:
                 trayectoria.append((round(punto[0], 1), round(punto[1], 1)))
                 gemelo.intruso = {"x": trayectoria[-1][0], "y": trayectoria[-1][1], "clase": clase,
                                   "rastro": trayectoria[-60:]}
