@@ -90,11 +90,18 @@ class RobotCreate3(Robot):
         return porcentaje
 
     async def acoplar(self):
+        """dock() devuelve {'status': DockStatus, 'result': DockResult}; DockResult.DOCKED vale 1."""
         respuesta = await self.sdk.dock()
-        return bool(respuesta) and "SUCCEEDED" in str(respuesta.get("result", "")).upper()
+        return bool(respuesta) and int(respuesta.get("result", 0)) == 1
+
+    async def acoplado(self):
+        valores = await self.sdk.get_docking_values()
+        return bool(valores) and valores.get("contacts", 0) != 0
 
     async def desacoplar(self):
-        await self.sdk.undock()
+        """Solo pide salir de la base si está acoplado: si no, el SDK esperaría 30 s una respuesta."""
+        if await self.acoplado():
+            await self.sdk.undock()
 
     async def luz(self, estado, parpadeo=False):
         r, g, b = COLORES.get(estado, COLORES["ronda"])

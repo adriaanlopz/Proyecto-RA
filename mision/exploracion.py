@@ -55,7 +55,7 @@ class Exploracion:
                     slam.anadir_vista(actual, conocido.nombre, mx - pose.x, my - pose.y)
                     grafo.anadir_arista(actual, conocido.nombre)
                     real = pose_desde_marca(marca, conocido.marca_x, conocido.marca_y, conocido.marca_theta,
-                                            config.CAMARA_A_CENTRO_CM)
+                                            config.CAMARA_A_CENTRO_CM, theta_aprox=pose.theta)
                     rumbos.append(normalizar_angulo(real.theta - pose.theta))
             for objeto in observacion.objetos_quietos(config.CLASES_INTRUSO):
                 punto = posicion_objeto(pose, objeto, config.CAMARA_A_CENTRO_CM)
@@ -73,7 +73,7 @@ class Exploracion:
         odo = await self.ctx.robot.leer_pose()
         pose = self.ctx.localizador.a_mapa(odo)
         self.ctx.localizador.corregir(odo, Pose(pose.x, pose.y, normalizar_angulo(pose.theta + desvio)))
-        self.ctx.log(f"Rumbo corregido {desvio:+.1f}° con marcas conocidas.")
+        self.ctx.log(f"Rumbo corregido {desvio:+.1f}° con marcas conocidas.", "tenue")
 
     async def _optimizar(self):
         ctx = self.ctx
@@ -83,7 +83,7 @@ class Exploracion:
         pose = ctx.localizador.a_mapa(odo)
         ctx.localizador.fijar(odo, Pose(nodo.x, nodo.y, pose.theta))
         if correccion >= 1.0:
-            ctx.log(f"Cierre de bucle: nodos corregidos hasta {correccion:.1f} cm (residuo medio {residuo:.1f} cm).")
+            ctx.log(f"Cierre de bucle: nodos corregidos hasta {correccion:.1f} cm (residuo medio {residuo:.1f} cm).", "mapa")
 
     def _siguiente_frontera(self):
         """La frontera más barata: camino por el grafo hasta el nodo desde el que se vio, más el tramo recto."""
@@ -108,14 +108,14 @@ class Exploracion:
             return False
         resultado = await ir_a_punto(ctx, px, py)
         if resultado != piloto.OK:
-            ctx.log(f"No llego a la marca {id_marca} ({resultado}): la descarto por ahora.")
+            ctx.log(f"No llego a la marca {id_marca} ({resultado}): la descarto por ahora.", "aviso")
             self.fallidas.add(id_marca)
             await ir_a_nodo(ctx, ctx.nodo_actual, relocalizar_al_llegar=False)
             return False
         await piloto.mirar_a(ctx.robot, ctx.localizador, mx, my)
         marca = await ver_marca(ctx, id_marca)
         if marca is None:
-            ctx.log(f"Al llegar no veo la marca {id_marca}: la descarto.")
+            ctx.log(f"Al llegar no veo la marca {id_marca}: la descarto.", "aviso")
             self.fallidas.add(id_marca)
             return False
         pose = await ctx.pose()
@@ -127,14 +127,14 @@ class Exploracion:
         ctx.slam.anadir_odometria(anterior.nombre, nombre, pose.x - anterior.x, pose.y - anterior.y)
         grafo.anadir_arista(anterior.nombre, nombre)
         ctx.nodo_actual = nombre
-        ctx.log(f"Nodo {nombre} creado en ({pose.x:.0f}, {pose.y:.0f}) cm, {grafo.nodos[nombre].sala or 'fuera de las salas'}.")
+        ctx.log(f"Nodo {nombre} creado en ({pose.x:.0f}, {pose.y:.0f}) cm, {grafo.nodos[nombre].sala or 'fuera de las salas'}.", "mapa")
         return True
 
     async def ejecutar(self):
         ctx = self.ctx
         await ctx.robot.luz("mapeo")
         await self._crear_base()
-        ctx.log("Empieza el mapeo del museo.")
+        ctx.log("Empieza el mapeo del museo.", "mapa")
         nuevo_nodo = True
         while len(ctx.grafo.nodos) < config.MAX_NODOS:
             if nuevo_nodo:
@@ -151,7 +151,7 @@ class Exploracion:
         await self._optimizar()
         for objeto in self.referencia.confirmados(config.CONFIRMACIONES_OBJETO):
             obra = ctx.gemelo.nueva_obra(objeto.clase, objeto.x, objeto.y)
-            ctx.log(f"Obra de referencia: {obra.nombre} en {obra.sala or 'sin sala'} ({obra.x:.0f}, {obra.y:.0f}) cm.")
+            ctx.log(f"Obra de referencia: {obra.nombre} en {obra.sala or 'sin sala'} ({obra.x:.0f}, {obra.y:.0f}) cm.", "ok")
         ctx.log(f"Mapa terminado: {len(ctx.grafo.nodos)} nodos, {len(ctx.grafo.aristas)} aristas y "
                 f"{len(ctx.gemelo.obras)} obras.")
         await ir_a_nodo(ctx, "BASE")

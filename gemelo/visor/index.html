@@ -4,35 +4,103 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Gemelo del museo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
-  :root { --fondo: #0f172a; --panel: #111827cc; --texto: #e5e7eb; --suave: #9ca3af; --rojo: #ef4444; --verde: #22c55e; }
-  html, body { margin: 0; height: 100%; background: var(--fondo); color: var(--texto); font-family: "Segoe UI", system-ui, sans-serif; }
+  :root {
+    --fondo: #0b1120; --panel: rgba(15, 23, 42, .78); --borde: rgba(148, 163, 184, .18); --texto: #e2e8f0;
+    --suave: #94a3b8; --azul: #3b82f6; --cian: #06b6d4; --verde: #22c55e; --ambar: #f59e0b; --rojo: #ef4444; --magenta: #d946ef;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: var(--fondo); color: var(--texto);
+               font: 14px/1.4 Inter, "Segoe UI", system-ui, sans-serif; }
   #escena { position: fixed; inset: 0; }
-  #panel { position: fixed; top: 12px; left: 12px; width: min(340px, calc(100vw - 24px)); max-height: calc(100vh - 24px);
-           overflow: auto; background: var(--panel); border-radius: 10px; padding: 12px 14px; box-sizing: border-box; }
-  h1 { font-size: 16px; margin: 0 0 4px; }
-  .sub { color: var(--suave); font-size: 12px; margin-bottom: 10px; }
-  .fila { display: flex; justify-content: space-between; font-size: 13px; padding: 2px 0; }
-  h2 { font-size: 13px; margin: 12px 0 4px; color: var(--suave); text-transform: uppercase; letter-spacing: .05em; }
-  .alerta { font-size: 12px; padding: 5px 8px; margin: 4px 0; border-radius: 6px; background: #7f1d1d66; border-left: 3px solid var(--rojo); }
-  .alerta.normal, .alerta.atendida { background: #14532d55; border-left-color: var(--verde); }
-  .evento { font-size: 11px; color: var(--suave); padding: 1px 0; }
-  .etiqueta { color: #fff; font-size: 11px; background: #00000099; padding: 1px 5px; border-radius: 4px; white-space: nowrap; }
-  .etiqueta.obra { color: #bbf7d0; } .etiqueta.anomalia { color: #fecaca; font-weight: 600; }
+  .vidrio { background: var(--panel); border: 1px solid var(--borde); border-radius: 14px;
+            backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); box-shadow: 0 10px 30px rgba(0,0,0,.35); }
+  #barra { position: fixed; top: 14px; left: 14px; width: 350px; padding: 14px 16px; }
+  #barra h1 { margin: 0; font-size: 17px; font-weight: 700; letter-spacing: -.01em; }
+  #barra .linea { display: flex; align-items: center; gap: 8px; margin-top: 8px; color: var(--suave); font-size: 13px; white-space: nowrap; }
+  .pastilla { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; white-space: nowrap;
+              font-size: 12px; font-weight: 600; background: rgba(148,163,184,.15); color: var(--texto); }
+  .pastilla i { width: 8px; height: 8px; border-radius: 50%; background: currentColor; display: inline-block; }
+  #lateral { position: fixed; top: 112px; left: 14px; width: 350px; bottom: 14px; padding: 14px 16px; overflow: auto; }
+  .kpis { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+  .kpi { border: 1px solid var(--borde); border-radius: 10px; padding: 9px 11px; background: rgba(2,6,23,.35); }
+  .kpi b { display: block; font-size: 22px; font-weight: 700; } .kpi span { color: var(--suave); font-size: 12px; }
+  h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--suave); margin: 16px 0 8px; font-weight: 600; }
+  .alerta { display: flex; gap: 10px; padding: 8px; border-radius: 10px; border: 1px solid var(--borde);
+            margin-bottom: 8px; cursor: pointer; background: rgba(2,6,23,.35); transition: border-color .2s, transform .2s; }
+  .alerta:hover { border-color: rgba(239,68,68,.6); transform: translateX(2px); }
+  .alerta img, .alerta .sinfoto { width: 78px; height: 52px; object-fit: cover; border-radius: 6px; flex: none; background: #1e293b; }
+  .alerta b { display: block; font-size: 13px; } .alerta small { color: var(--suave); font-size: 12px; display: block; }
+  .alerta.resuelta { opacity: .6; }
+  .estado { font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: 999px; margin-left: 4px; }
+  .estado.pendiente { background: rgba(239,68,68,.2); color: #fca5a5; } .estado.normal, .estado.atendida { background: rgba(34,197,94,.2); color: #86efac; }
+  .vacio { color: var(--suave); font-style: italic; font-size: 13px; }
+  #informes a { display: inline-block; margin: 0 6px 6px 0; padding: 5px 10px; border-radius: 8px; text-decoration: none;
+                color: var(--texto); border: 1px solid var(--borde); background: rgba(59,130,246,.15); font-size: 12px; font-weight: 600; }
+  #informes a:hover { background: rgba(59,130,246,.35); }
+  #vistas { position: fixed; top: 14px; right: 14px; padding: 5px; display: flex; gap: 4px; }
+  #vistas button { border: 0; background: transparent; color: var(--suave); font: 600 13px Inter, sans-serif;
+                   padding: 7px 12px; border-radius: 9px; cursor: pointer; }
+  #vistas button.activa { background: rgba(59,130,246,.25); color: #fff; }
+  #registro { position: fixed; right: 14px; bottom: 14px; width: 380px; max-height: 38vh; overflow: auto; padding: 12px 14px; }
+  #registro div { font-size: 12px; padding: 4px 0; border-bottom: 1px solid rgba(148,163,184,.1); color: var(--suave); }
+  #registro div.alerta-ev { color: #fca5a5; } #registro div.ok { color: #86efac; } #registro div.aviso { color: #fcd34d; }
+  #registro div.mapa { color: #93c5fd; } #registro div.persecucion { color: #f0abfc; }
+  #leyenda { position: fixed; left: 50%; transform: translateX(-50%); bottom: 14px; padding: 8px 14px; display: flex;
+             gap: 14px; font-size: 12px; color: var(--suave); }
+  #leyenda span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 3px;
+                          margin-right: 6px; vertical-align: -1px; background: var(--c); }
+  .etiqueta { font: 600 11px Inter, sans-serif; color: #e2e8f0; background: rgba(2,6,23,.75); padding: 2px 7px;
+              border-radius: 999px; border: 1px solid rgba(148,163,184,.25); white-space: nowrap; }
+  .etiqueta.obra { color: #bbf7d0; } .etiqueta.roja { color: #fff; background: rgba(220,38,38,.9); border-color: transparent; }
+  .etiqueta.sala { background: transparent; border: 0; color: rgba(148,163,184,.8); font-size: 13px; }
+  #modal { position: fixed; inset: 0; background: rgba(2,6,23,.75); display: none; align-items: center; justify-content: center; padding: 20px; }
+  #modal.visible { display: flex; }
+  #modal .contenido { max-width: 1000px; width: 100%; padding: 16px; }
+  #modal .imagenes { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  #modal img { width: 100%; border-radius: 10px; background: #fff; }
+  #modal h3 { margin: 4px 0 4px; } #modal p { margin: 2px 0 12px; color: var(--suave); }
+  @media (max-width: 820px) {
+    #registro, #leyenda { display: none; }
+    #barra { width: calc(100vw - 28px); }
+    #lateral { top: auto; height: 42vh; width: calc(100vw - 28px); }
+    #vistas { top: auto; bottom: calc(42vh + 24px); }
+    #modal .imagenes { grid-template-columns: 1fr; }
+  }
 </style>
 </head>
 <body>
 <div id="escena"></div>
-<div id="panel">
+
+<header id="barra" class="vidrio">
   <h1 id="nombre">Gemelo del museo</h1>
-  <div class="sub" id="estado">Conectando...</div>
-  <div class="fila"><span>Ronda</span><b id="ronda">-</b></div>
-  <div class="fila"><span>Nodos del mapa</span><b id="nodos">-</b></div>
-  <div class="fila"><span>Obras vigiladas</span><b id="obras">-</b></div>
-  <div class="fila"><span>Batería</span><b id="bateria">-</b></div>
-  <h2>Alertas</h2><div id="alertas"></div>
-  <h2>Últimos eventos</h2><div id="eventos"></div>
-</div>
+  <div class="linea"><span class="pastilla" id="estado"><i></i>Conectando</span><span id="ronda">Ronda -</span>
+    <span>·</span><span id="bateria">🔋 -</span><span>·</span><span id="reloj"></span></div>
+</header>
+
+<aside id="lateral" class="vidrio">
+  <div class="kpis">
+    <div class="kpi"><b id="k-nodos">-</b><span>Nodos del mapa</span></div>
+    <div class="kpi"><b id="k-obras">-</b><span>Obras vigiladas</span></div>
+    <div class="kpi"><b id="k-pendientes">-</b><span>Alertas pendientes</span></div>
+    <div class="kpi"><b id="k-total">-</b><span>Alertas en total</span></div>
+  </div>
+  <h2>Alertas</h2><div id="alertas"><p class="vacio">Sin alertas: todo en su sitio.</p></div>
+  <h2>Informes de ronda</h2><div id="informes"><p class="vacio">Aún no hay rondas terminadas.</p></div>
+</aside>
+
+<nav id="vistas" class="vidrio">
+  <button data-vista="3d" class="activa">3D</button><button data-vista="planta">Planta</button><button data-vista="seguir">Seguir robot</button>
+</nav>
+<section id="registro" class="vidrio"><h2 style="margin-top:0">Registro</h2><div id="eventos"></div></section>
+<footer id="leyenda" class="vidrio">
+  <span style="--c:#f59e0b">Robot</span><span style="--c:#3b82f6">Nodo</span><span style="--c:#f8fafc">Marca</span>
+  <span style="--c:#22c55e">Obra</span><span style="--c:#ef4444">Alerta</span><span style="--c:#d946ef">Intruso</span>
+</footer>
+<div id="modal"><div class="contenido vidrio"><h3 id="m-titulo"></h3><p id="m-texto"></p><div class="imagenes" id="m-imagenes"></div></div></div>
+
 <script type="importmap">
 { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
                "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/" } }
@@ -42,146 +110,342 @@ import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { CSS2DRenderer, CSS2DObject } from "three/addons/renderers/CSS2DRenderer.js";
 
+const COLOR_ESTADO = { "mapeando": "#3b82f6", "ronda": "#06b6d4", "alarma": "#ef4444", "persiguiendo": "#d946ef",
+  "en la base": "#22c55e", "mapa terminado": "#22c55e", "ronda terminada": "#22c55e" };
+const TIPOS = { nuevo: "Objeto nuevo", desaparecido: "Falta una obra", intruso: "Intruso" };
+
+// ---------- Escena ----------
 const contenedor = document.getElementById("escena");
 const escena = new THREE.Scene();
-escena.background = new THREE.Color(0x0f172a);
-const camara = new THREE.PerspectiveCamera(45, innerWidth / innerHeight, 1, 5000);
-camara.position.set(250, -650, 650);
+escena.background = new THREE.Color(0x0b1120);
+escena.fog = new THREE.Fog(0x0b1120, 1400, 3200);
+const camara = new THREE.PerspectiveCamera(42, innerWidth / innerHeight, 1, 6000);
 camara.up.set(0, 0, 1);
 const render = new THREE.WebGLRenderer({ antialias: true });
+render.setPixelRatio(Math.min(devicePixelRatio, 2));
 render.setSize(innerWidth, innerHeight);
+render.shadowMap.enabled = true;
+render.shadowMap.type = THREE.PCFSoftShadowMap;
+render.toneMapping = THREE.ACESFilmicToneMapping;
 contenedor.appendChild(render.domElement);
 const etiquetas = new CSS2DRenderer();
 etiquetas.setSize(innerWidth, innerHeight);
 Object.assign(etiquetas.domElement.style, { position: "absolute", top: "0", pointerEvents: "none" });
 contenedor.appendChild(etiquetas.domElement);
 const controles = new OrbitControls(camara, render.domElement);
-controles.target.set(250, 0, 0);
-escena.add(new THREE.AmbientLight(0xffffff, 0.7));
-const sol = new THREE.DirectionalLight(0xffffff, 0.8);
-sol.position.set(200, -300, 600);
-escena.add(sol);
+controles.enableDamping = true;
+controles.maxPolarAngle = Math.PI * 0.48;
 
-let estatico = new THREE.Group(), dinamico = new THREE.Group(), firmaEstatica = "";
-escena.add(estatico, dinamico);
+escena.add(new THREE.HemisphereLight(0xdbeafe, 0x0f172a, 0.9));
+const sol = new THREE.DirectionalLight(0xffffff, 1.6);
+sol.position.set(-300, -500, 900);
+sol.castShadow = true;
+sol.shadow.mapSize.set(2048, 2048);
+Object.assign(sol.shadow.camera, { left: -900, right: 900, top: 900, bottom: -900, near: 10, far: 3000 });
+escena.add(sol, sol.target);
+const suelo = new THREE.Mesh(new THREE.PlaneGeometry(8000, 8000), new THREE.MeshStandardMaterial({ color: 0x0b1120, roughness: 1 }));
+suelo.position.z = -1; suelo.receiveShadow = true;
+escena.add(suelo);
+const rejilla = new THREE.GridHelper(4000, 80, 0x1e293b, 0x111827);
+rejilla.rotation.x = Math.PI / 2; rejilla.position.z = -0.5;
+escena.add(rejilla);
 
+const grupos = {};
+for (const nombre of ["entorno", "mapa", "obras", "alertas", "recorrido", "intruso"]) {
+  grupos[nombre] = new THREE.Group(); escena.add(grupos[nombre]);
+}
+const firmas = {};
+
+function material(color, extra = {}) { return new THREE.MeshStandardMaterial({ color, roughness: .55, metalness: .05, ...extra }); }
+function malla(geometria, mat, x, y, z, sombra = true) {
+  const m = new THREE.Mesh(geometria, mat); m.position.set(x, y, z);
+  m.castShadow = sombra; m.receiveShadow = true; return m;
+}
 function etiqueta(texto, clase, x, y, z) {
-  const div = document.createElement("div");
-  div.className = "etiqueta " + (clase || "");
-  div.textContent = texto;
-  const obj = new CSS2DObject(div);
-  obj.position.set(x, y, z);
-  return obj;
+  const div = document.createElement("div"); div.className = "etiqueta " + (clase || ""); div.textContent = texto;
+  const o = new CSS2DObject(div); o.position.set(x, y, z); return o;
 }
 function vaciar(grupo) {
-  grupo.traverse(o => { if (o.element) o.element.remove(); });
+  grupo.traverse(o => { if (o.element) o.element.remove(); if (o.geometry) o.geometry.dispose(); });
   grupo.clear();
 }
-function caja(w, h, d, color, x, y, z, opacidad = 1) {
-  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d),
-    new THREE.MeshStandardMaterial({ color, transparent: opacidad < 1, opacity: opacidad }));
-  m.position.set(x, y, z);
-  return m;
+function cambia(nombre, valor) {
+  const firma = JSON.stringify(valor);
+  if (firmas[nombre] === firma) return false;
+  firmas[nombre] = firma; return true;
 }
 
-function dibujarEstatico(g) {
-  vaciar(estatico);
-  for (const s of g.salas || []) {
-    estatico.add(caja(s.x1 - s.x0, s.y1 - s.y0, 2, 0x1f2937, (s.x0 + s.x1) / 2, (s.y0 + s.y1) / 2, -1));
-    estatico.add(etiqueta(s.nombre, "", s.x0 + 45, s.y1 - 25, 2));
-  }
+// ---------- Entorno: salas y paredes ----------
+let limites = { x0: -100, x1: 600, y0: -250, y1: 250 };
+function dibujarEntorno(g) {
+  vaciar(grupos.entorno);
+  const xs = [], ys = [];
+  (g.salas || []).forEach((s, i) => {
+    xs.push(s.x0, s.x1); ys.push(s.y0, s.y1);
+    const piso = malla(new THREE.PlaneGeometry(s.x1 - s.x0, s.y1 - s.y0), material(i % 2 ? 0x1a2540 : 0x1e293b, { roughness: .9 }),
+                       (s.x0 + s.x1) / 2, (s.y0 + s.y1) / 2, 0, false);
+    grupos.entorno.add(piso, etiqueta(s.nombre, "sala", s.x0 + 50, s.y0 + 25, 2));
+  });
   for (const [x1, y1, x2, y2] of g.paredes || []) {
     const largo = Math.hypot(x2 - x1, y2 - y1);
-    const pared = caja(largo, 6, 60, 0x64748b, (x1 + x2) / 2, (y1 + y2) / 2, 30, 0.85);
+    const pared = malla(new THREE.BoxGeometry(largo + 6, 6, 60), material(0x475569), (x1 + x2) / 2, (y1 + y2) / 2, 30);
     pared.rotation.z = Math.atan2(y2 - y1, x2 - x1);
-    estatico.add(pared);
+    const borde = new THREE.LineSegments(new THREE.EdgesGeometry(pared.geometry), new THREE.LineBasicMaterial({ color: 0x94a3b8, transparent: true, opacity: .35 }));
+    pared.add(borde);
+    grupos.entorno.add(pared);
   }
+  if (xs.length) limites = { x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) };
+  sol.target.position.set((limites.x0 + limites.x1) / 2, (limites.y0 + limites.y1) / 2, 0);
+  ponerVista(vista, true);
 }
 
-function dibujarDinamico(g) {
-  vaciar(dinamico);
+// ---------- Mapa: nodos, aristas y marcas ----------
+function texturaMarca(id) {
+  const lienzo = document.createElement("canvas"); lienzo.width = lienzo.height = 64;
+  const c = lienzo.getContext("2d");
+  c.fillStyle = "#fff"; c.fillRect(0, 0, 64, 64); c.fillStyle = "#000"; c.fillRect(6, 6, 52, 52);
+  c.fillStyle = "#fff";
+  for (let i = 1; i < 5; i++) for (let j = 1; j < 5; j++) if ((i * 7 + j * 3 + id) % 3 === 0) c.fillRect(6 + i * 8.6, 6 + j * 8.6, 8.6, 8.6);
+  return new THREE.CanvasTexture(lienzo);
+}
+function dibujarMapa(g) {
+  vaciar(grupos.mapa);
   const nodos = Object.fromEntries((g.grafo?.nodos || []).map(n => [n.nombre, n]));
   for (const a of g.grafo?.aristas || []) {
-    const n1 = nodos[a.a], n2 = nodos[a.b];
-    if (!n1 || !n2) continue;
-    const geo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(n1.x, n1.y, 2), new THREE.Vector3(n2.x, n2.y, 2)]);
-    dinamico.add(new THREE.Line(geo, new THREE.LineBasicMaterial({ color: a.bloqueada ? 0xef4444 : 0x60a5fa })));
+    const n1 = nodos[a.a], n2 = nodos[a.b]; if (!n1 || !n2) continue;
+    const geo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(n1.x, n1.y, 1.5), new THREE.Vector3(n2.x, n2.y, 1.5)]);
+    const linea = new THREE.Line(geo, new THREE.LineDashedMaterial({ color: a.bloqueada ? 0xef4444 : 0x60a5fa, dashSize: 10, gapSize: 7, transparent: true, opacity: .8 }));
+    linea.computeLineDistances(); grupos.mapa.add(linea);
   }
   for (const n of Object.values(nodos)) {
-    const c = new THREE.Mesh(new THREE.CylinderGeometry(7, 7, 4, 20), new THREE.MeshStandardMaterial({ color: 0x3b82f6 }));
-    c.rotation.x = Math.PI / 2; c.position.set(n.x, n.y, 2);
-    dinamico.add(c, etiqueta(n.nombre, "", n.x, n.y, 18));
-    if (n.marca_x != null) dinamico.add(caja(4, 4, 40, 0xfacc15, n.marca_x, n.marca_y, 20));
+    const disco = malla(new THREE.CylinderGeometry(9, 9, 2, 28), material(0x3b82f6, { emissive: 0x1d4ed8, emissiveIntensity: .6 }), n.x, n.y, 1, false);
+    disco.rotation.x = Math.PI / 2;
+    grupos.mapa.add(disco, etiqueta(n.nombre, "", n.x, n.y, 16));
+    if (n.marca_x != null) {
+      const placa = malla(new THREE.PlaneGeometry(24, 24), new THREE.MeshStandardMaterial({ map: texturaMarca(n.marca ?? 0), side: THREE.DoubleSide }), n.marca_x, n.marca_y, 42, false);
+      const t = (n.marca_theta || 0) * Math.PI / 180;
+      placa.rotation.set(Math.PI / 2, 0, t + Math.PI / 2, "ZXY");
+      placa.position.x += 3.5 * Math.cos(t); placa.position.y += 3.5 * Math.sin(t);
+      grupos.mapa.add(placa);
+    }
   }
+}
+
+// ---------- Obras y alertas ----------
+function figura(clase, color) {
+  const g = new THREE.Group(); const m = material(color);
+  if (clase === "jarrón") {
+    const perfil = [[0, 0], [9, 0], [12, 8], [10, 18], [5, 24], [6, 30]].map(([x, y]) => new THREE.Vector2(x, y));
+    const v = new THREE.Mesh(new THREE.LatheGeometry(perfil, 24), m); v.rotation.x = Math.PI / 2; g.add(v);
+  } else if (clase === "planta") {
+    const maceta = new THREE.Mesh(new THREE.CylinderGeometry(9, 7, 14, 16), material(0x92400e)); maceta.rotation.x = Math.PI / 2; maceta.position.z = 7;
+    const copa = new THREE.Mesh(new THREE.SphereGeometry(15, 16, 12), material(0x16a34a)); copa.position.z = 28; g.add(maceta, copa);
+  } else if (clase === "peluche") {
+    const cuerpo = new THREE.Mesh(new THREE.SphereGeometry(11, 16, 12), m); cuerpo.position.z = 11;
+    const cabeza = new THREE.Mesh(new THREE.SphereGeometry(8, 16, 12), m); cabeza.position.z = 27; g.add(cuerpo, cabeza);
+  } else if (clase === "silla") {
+    const asiento = new THREE.Mesh(new THREE.BoxGeometry(30, 30, 4), m); asiento.position.z = 30;
+    const respaldo = new THREE.Mesh(new THREE.BoxGeometry(4, 30, 32), m); respaldo.position.set(-13, 0, 46);
+    g.add(asiento, respaldo);
+    for (const [dx, dy] of [[-12, -12], [12, -12], [-12, 12], [12, 12]]) { const p = new THREE.Mesh(new THREE.BoxGeometry(3, 3, 28), m); p.position.set(dx, dy, 14); g.add(p); }
+  } else if (clase === "mochila") {
+    const b = new THREE.Mesh(new THREE.BoxGeometry(24, 14, 34), material(0xea580c)); b.position.z = 17; g.add(b);
+  } else {
+    const b = new THREE.Mesh(new THREE.BoxGeometry(20, 20, 24), m); b.position.z = 12; g.add(b);
+  }
+  g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+  return g;
+}
+const animados = [];
+function anillo(x, y, color) {
+  const r = new THREE.Mesh(new THREE.RingGeometry(18, 24, 40), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: .8, side: THREE.DoubleSide }));
+  r.position.set(x, y, 1.2); animados.push({ tipo: "pulso", objeto: r, fase: Math.random() * 6 }); return r;
+}
+function dibujarObrasYAlertas(g) {
+  vaciar(grupos.obras); vaciar(grupos.alertas); animados.length = 0;
+  const pendientes = (g.anomalias || []).filter(a => a.estado === "pendiente");
+  const faltan = pendientes.filter(a => a.tipo === "desaparecido");
   for (const o of g.obras || []) {
-    dinamico.add(caja(26, 26, 26, 0x22c55e, o.x, o.y, 13), etiqueta(o.nombre, "obra", o.x, o.y, 42));
+    const falta = faltan.some(a => Math.hypot(a.x - o.x, a.y - o.y) < 5);
+    const pedestal = malla(new THREE.BoxGeometry(32, 32, 26), material(0xe2e8f0, { roughness: .35 }), o.x, o.y, 13);
+    grupos.obras.add(pedestal);
+    if (!falta) { const f = figura(o.clase, 0x22c55e); f.position.set(o.x, o.y, 26); grupos.obras.add(f); }
+    grupos.obras.add(etiqueta(falta ? "Falta: " + o.nombre : o.nombre, falta ? "roja" : "obra", o.x, o.y, 78));
+    if (falta) grupos.alertas.add(anillo(o.x, o.y, 0xef4444));
   }
-  for (const a of (g.anomalias || []).filter(a => a.estado === "pendiente" && a.tipo !== "intruso")) {
-    const s = new THREE.Mesh(new THREE.SphereGeometry(16, 20, 16),
-      new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0x7f1d1d, transparent: true, opacity: 0.85 }));
-    s.position.set(a.x, a.y, 16);
-    dinamico.add(s, etiqueta(`${a.id} ${a.tipo === "nuevo" ? "nuevo" : "falta"}: ${a.clase}`, "anomalia", a.x, a.y, 48));
-  }
-  if (g.intruso) {
-    const p = new THREE.Mesh(new THREE.CapsuleGeometry(14, 60, 4, 12), new THREE.MeshStandardMaterial({ color: 0xdc2626 }));
-    p.rotation.x = Math.PI / 2; p.position.set(g.intruso.x, g.intruso.y, 45);
-    dinamico.add(p, etiqueta("Intruso", "anomalia", g.intruso.x, g.intruso.y, 100));
-  }
-  const r = g.robot;
-  if (r) {
-    const cuerpo = new THREE.Mesh(new THREE.CylinderGeometry(17, 17, 10, 32), new THREE.MeshStandardMaterial({ color: 0xf59e0b }));
-    cuerpo.rotation.x = Math.PI / 2; cuerpo.position.set(r.x, r.y, 5);
-    const t = (r.theta || 0) * Math.PI / 180;
-    const frente = caja(14, 6, 6, 0x111827, r.x + 12 * Math.cos(t), r.y + 12 * Math.sin(t), 12);
-    frente.rotation.z = t;
-    dinamico.add(cuerpo, frente, etiqueta("Robot", "", r.x, r.y, 30));
+  for (const a of pendientes.filter(a => a.tipo === "nuevo")) {
+    grupos.alertas.add(anillo(a.x, a.y, 0xef4444));
+    const f = figura(a.clase, 0xf97316); f.position.set(a.x, a.y, 0); grupos.alertas.add(f);
+    const pin = malla(new THREE.ConeGeometry(7, 16, 16), material(0xef4444, { emissive: 0x7f1d1d }), a.x, a.y, 70, false);
+    pin.rotation.x = -Math.PI / 2; animados.push({ tipo: "pin", objeto: pin, fase: 0, z: 70 });
+    grupos.alertas.add(pin, etiqueta(`${a.id} · nuevo: ${a.clase}`, "roja", a.x, a.y, 95));
   }
 }
 
+// ---------- Recorrido e intruso ----------
+function dibujarRecorrido(g) {
+  vaciar(grupos.recorrido);
+  const puntos = (g.recorrido || []).filter(p => p.length < 3 || p[2] === g.ronda).map(p => new THREE.Vector3(p[0], p[1], 2));
+  if (puntos.length > 1) {
+    grupos.recorrido.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(puntos),
+      new THREE.LineBasicMaterial({ color: 0x22d3ee, transparent: true, opacity: .55 })));
+  }
+}
+function dibujarIntruso(g) {
+  vaciar(grupos.intruso);
+  if (!g.intruso) return;
+  const { x, y } = g.intruso;
+  const cuerpo = malla(new THREE.CapsuleGeometry(13, 70, 6, 16), material(0xd946ef, { emissive: 0x701a75, emissiveIntensity: .5 }), x, y, 48);
+  cuerpo.rotation.x = Math.PI / 2;
+  const cabeza = malla(new THREE.SphereGeometry(11, 16, 12), material(0xf0abfc), x, y, 100);
+  grupos.intruso.add(cuerpo, cabeza, anillo(x, y, 0xd946ef), etiqueta("Intruso", "roja", x, y, 125));
+  const rastro = (g.intruso.rastro || []).map(([px, py]) => new THREE.Vector3(px, py, 2));
+  if (rastro.length > 1) {
+    const linea = new THREE.Line(new THREE.BufferGeometry().setFromPoints(rastro), new THREE.LineDashedMaterial({ color: 0xd946ef, dashSize: 8, gapSize: 6 }));
+    linea.computeLineDistances(); grupos.intruso.add(linea);
+  }
+}
+
+// ---------- Robot: Create 3 con el portátil encima ----------
+const robot = new THREE.Group();
+const chasis = malla(new THREE.CylinderGeometry(17, 17, 9, 40), material(0x334155, { roughness: .4 }), 0, 0, 5);
+chasis.rotation.x = Math.PI / 2;
+const anilloLuz = new THREE.Mesh(new THREE.TorusGeometry(15, 1.4, 10, 48), new THREE.MeshBasicMaterial({ color: 0x06b6d4 }));
+anilloLuz.position.z = 9.8;
+const teclado = malla(new THREE.BoxGeometry(22, 30, 2), material(0x94a3b8, { metalness: .4 }), -2, 0, 11);
+const pantalla = malla(new THREE.BoxGeometry(1.5, 30, 20), material(0x1e293b, { emissive: 0x2563eb, emissiveIntensity: .45 }), -12, 0, 21);
+pantalla.rotation.y = -0.25;
+const morro = malla(new THREE.BoxGeometry(6, 10, 3), material(0xf59e0b, { emissive: 0xb45309 }), 15, 0, 9);
+robot.add(chasis, anilloLuz, teclado, pantalla, morro);
+const etiquetaRobot = etiqueta("Robot", "", 0, 0, 40); robot.add(etiquetaRobot);
+escena.add(robot);
+const objetivoRobot = { x: 0, y: 0, theta: 0, listo: false };
+
+// ---------- Vistas ----------
+let vista = "3d";
+function centro() { return new THREE.Vector3((limites.x0 + limites.x1) / 2, (limites.y0 + limites.y1) / 2, 0); }
+function tamano() { return Math.max(limites.x1 - limites.x0, limites.y1 - limites.y0, 300); }
+function ponerVista(nueva, inmediata = false) {
+  vista = nueva;
+  document.querySelectorAll("#vistas button").forEach(b => b.classList.toggle("activa", b.dataset.vista === vista));
+  const c = centro(), t = tamano();
+  if (vista === "planta") { camara.position.set(c.x, c.y - 1, t * 1.35); controles.target.copy(c); }
+  else if (vista === "3d") { camara.position.set(c.x - t * 0.15, c.y - t * 1.05, t * 0.85); controles.target.copy(c); }
+  controles.update();
+}
+function ajustarEncuadre() {
+  // Con el panel lateral a la izquierda, el centro de la vista se desplaza a la derecha lo que ocupa el panel.
+  const margen = innerWidth > 820 ? 380 : 0;
+  camara.aspect = (innerWidth + margen) / innerHeight;
+  if (margen) camara.setViewOffset(innerWidth + margen, innerHeight, 0, 0, innerWidth, innerHeight);
+  else camara.clearViewOffset();
+  camara.updateProjectionMatrix();
+}
+document.querySelectorAll("#vistas button").forEach(b => b.addEventListener("click", () => ponerVista(b.dataset.vista)));
+
+// ---------- Panel ----------
+function texto(id, valor) { document.getElementById(id).textContent = valor; }
 function panel(g) {
-  document.getElementById("nombre").textContent = g.nombre || "Gemelo del museo";
-  document.getElementById("estado").textContent = "Robot: " + (g.robot?.estado || "-");
-  document.getElementById("ronda").textContent = g.ronda ?? "-";
-  document.getElementById("nodos").textContent = (g.grafo?.nodos || []).length;
-  document.getElementById("obras").textContent = (g.obras || []).length;
-  document.getElementById("bateria").textContent = g.robot?.bateria != null ? g.robot.bateria + " %" : "-";
-  const alertas = document.getElementById("alertas");
-  alertas.replaceChildren(...(g.anomalias || []).slice(-8).reverse().map(a => {
-    const d = document.createElement("div");
-    d.className = "alerta " + a.estado;
-    d.textContent = `${a.id} · ${a.tipo} · ${a.clase} · ${a.descripcion} · ${a.estado}`;
-    return d;
-  }));
+  texto("nombre", g.nombre || "Gemelo del museo");
+  const estado = g.robot?.estado || "-";
+  const color = COLOR_ESTADO[estado] || "#94a3b8";
+  const e = document.getElementById("estado");
+  e.innerHTML = `<i></i>${estado.charAt(0).toUpperCase() + estado.slice(1)}`; e.style.color = color;
+  anilloLuz.material.color.set(color);
+  texto("ronda", g.ronda ? `Ronda ${g.ronda}` : "Mapeo");
+  texto("bateria", g.robot?.bateria != null ? `🔋 ${g.robot.bateria} %` : "🔋 -");
+  const anomalias = g.anomalias || [];
+  texto("k-nodos", (g.grafo?.nodos || []).length); texto("k-obras", (g.obras || []).length);
+  texto("k-pendientes", anomalias.filter(a => a.estado === "pendiente").length); texto("k-total", anomalias.length);
+  const lista = document.getElementById("alertas");
+  if (anomalias.length && cambia("panel-alertas", anomalias)) {
+    lista.replaceChildren(...anomalias.slice().reverse().map(a => {
+      const d = document.createElement("div");
+      d.className = "alerta" + (a.estado === "pendiente" ? "" : " resuelta");
+      const imagen = a.foto ? `<img src="${a.foto}" alt="">` : `<div class="sinfoto"></div>`;
+      d.innerHTML = `${imagen}<div><b>${a.id} · ${TIPOS[a.tipo] || a.tipo}<span class="estado ${a.estado}">${a.estado}</span></b>
+        <small>${a.clase} · ronda ${a.ronda}</small><small>${a.descripcion}</small></div>`;
+      d.addEventListener("click", () => abrirModal(a));
+      return d;
+    }));
+  }
   const eventos = document.getElementById("eventos");
-  eventos.replaceChildren(...(g.eventos || []).slice(-10).reverse().map(e => {
+  eventos.replaceChildren(...(g.eventos || []).slice(-14).reverse().map(ev => {
     const d = document.createElement("div");
-    d.className = "evento";
-    d.textContent = e.texto;
-    return d;
+    d.className = ev.tipo === "alerta" ? "alerta-ev" : (ev.tipo || "");
+    d.textContent = ev.texto; return d;
   }));
 }
+function abrirModal(a) {
+  texto("m-titulo", `${a.id} · ${TIPOS[a.tipo] || a.tipo}: ${a.clase}`);
+  texto("m-texto", `${a.descripcion} · ronda ${a.ronda} · ${a.estado}${a.decidido_por ? " por " + a.decidido_por : ""}`);
+  document.getElementById("m-imagenes").innerHTML = [a.foto, a.plano].filter(Boolean).map(s => `<img src="${s}" alt="">`).join("");
+  document.getElementById("modal").classList.add("visible");
+}
+document.getElementById("modal").addEventListener("click", () => document.getElementById("modal").classList.remove("visible"));
 
+async function actualizarInformes() {
+  try {
+    const nombres = await (await fetch("informes.json", { cache: "no-store" })).json();
+    if (!nombres.length || !cambia("informes", nombres)) return;
+    document.getElementById("informes").innerHTML = nombres.map(n =>
+      `<a href="informes/${n}" target="_blank">📄 Ronda ${parseInt(n.match(/\d+/)[0])}</a>`).join("");
+  } catch (e) { }
+}
+
+// ---------- Bucle de datos ----------
 async function actualizar() {
   try {
     const g = await (await fetch("gemelo.json", { cache: "no-store" })).json();
-    if (g.grafo) {
-      const firma = JSON.stringify([g.salas, g.paredes]);
-      if (firma !== firmaEstatica) { dibujarEstatico(g); firmaEstatica = firma; }
-      dibujarDinamico(g);
-      panel(g);
-    }
+    if (!g.grafo) return;
+    if (cambia("entorno", [g.salas, g.paredes])) dibujarEntorno(g);
+    if (cambia("mapa", g.grafo)) dibujarMapa(g);
+    if (cambia("obras", [g.obras, (g.anomalias || []).map(a => [a.id, a.estado])])) dibujarObrasYAlertas(g);
+    if (cambia("recorrido", [g.ronda, (g.recorrido || []).length])) dibujarRecorrido(g);
+    if (cambia("intruso", g.intruso)) dibujarIntruso(g);
+    Object.assign(objetivoRobot, { x: g.robot.x, y: g.robot.y, theta: g.robot.theta * Math.PI / 180 });
+    if (!objetivoRobot.listo) { robot.position.set(g.robot.x, g.robot.y, 0); robot.rotation.z = objetivoRobot.theta; objetivoRobot.listo = true; }
+    panel(g);
   } catch (e) {
-    document.getElementById("estado").textContent = "Sin conexión con el robot";
+    const est = document.getElementById("estado"); est.innerHTML = "<i></i>Sin conexión"; est.style.color = "#94a3b8";
   }
 }
 
+// ---------- Animación ----------
+const reloj = new THREE.Clock();
+function animar() {
+  requestAnimationFrame(animar);
+  const t = reloj.getElapsedTime();
+  if (objetivoRobot.listo) {
+    robot.position.x += (objetivoRobot.x - robot.position.x) * 0.12;
+    robot.position.y += (objetivoRobot.y - robot.position.y) * 0.12;
+    let d = objetivoRobot.theta - robot.rotation.z; d = Math.atan2(Math.sin(d), Math.cos(d));
+    robot.rotation.z += d * 0.12;
+    if (vista === "seguir") {
+      controles.target.lerp(robot.position, 0.08);
+      const deseada = robot.position.clone().add(new THREE.Vector3(-260 * Math.cos(robot.rotation.z), -260 * Math.sin(robot.rotation.z), 220));
+      camara.position.lerp(deseada, 0.04);
+    }
+  }
+  for (const a of animados) {
+    if (a.tipo === "pulso") { const s = 1 + 0.35 * Math.sin(t * 3 + a.fase); a.objeto.scale.set(s, s, 1); a.objeto.material.opacity = 0.45 + 0.4 * Math.sin(t * 3 + a.fase + 1); }
+    else if (a.tipo === "pin") { a.objeto.position.z = a.z + 6 * Math.sin(t * 2.5); a.objeto.rotation.y = t; }
+  }
+  controles.update();
+  render.render(escena, camara);
+  etiquetas.render(escena, camara);
+}
 addEventListener("resize", () => {
-  camara.aspect = innerWidth / innerHeight; camara.updateProjectionMatrix();
+  ajustarEncuadre();
   render.setSize(innerWidth, innerHeight); etiquetas.setSize(innerWidth, innerHeight);
 });
-(function bucle() { requestAnimationFrame(bucle); controles.update(); render.render(escena, camara); etiquetas.render(escena, camara); })();
-actualizar();
+ajustarEncuadre();
+setInterval(() => texto("reloj", new Date().toLocaleTimeString("es-ES")), 1000);
+ponerVista("3d");
+animar();
+actualizar(); actualizarInformes();
 setInterval(actualizar, 1000);
+setInterval(actualizarInformes, 5000);
 </script>
 </body>
 </html>

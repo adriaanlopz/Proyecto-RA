@@ -48,14 +48,16 @@ async def relocalizar(ctx, nodo):
     await piloto.mirar_a(ctx.robot, ctx.localizador, nodo.marca_x, nodo.marca_y)
     marca = await ver_marca(ctx, nodo.marca)
     if marca is None:
-        ctx.log(f"No veo la marca de {nodo.nombre}: sigo con la odometría.")
+        ctx.log(f"No veo la marca de {nodo.nombre}: sigo con la odometría.", "aviso")
         return False
-    real = pose_desde_marca(marca, nodo.marca_x, nodo.marca_y, nodo.marca_theta, config.CAMARA_A_CENTRO_CM)
-    correccion = ctx.localizador.corregir(await ctx.robot.leer_pose(), real)
+    odo = await ctx.robot.leer_pose()
+    real = pose_desde_marca(marca, nodo.marca_x, nodo.marca_y, nodo.marca_theta, config.CAMARA_A_CENTRO_CM,
+                            theta_aprox=ctx.localizador.a_mapa(odo).theta)
+    correccion = ctx.localizador.corregir(odo, real)
     if correccion is None:
-        ctx.log(f"Lectura de la marca de {nodo.nombre} poco creíble: no se aplica.")
+        ctx.log(f"Lectura de la marca de {nodo.nombre} poco creíble: no se aplica.", "aviso")
         return False
-    ctx.log(f"Relocalizado en {nodo.nombre}: corrección de {correccion[0]:.1f} cm y {correccion[1]:.1f}°.")
+    ctx.log(f"Relocalizado en {nodo.nombre}: corrección de {correccion[0]:.1f} cm y {correccion[1]:.1f}°.", "tenue")
     return True
 
 
@@ -74,25 +76,25 @@ async def ir_a_nodo(ctx, destino, relocalizar_al_llegar=True):
             origen = grafo.mas_cercano(pose.x, pose.y).nombre
             resultado = await ir_a_punto(ctx, grafo.nodos[origen].x, grafo.nodos[origen].y)
             if resultado != piloto.OK:
-                ctx.log(f"No puedo volver a {origen} ({resultado}).")
+                ctx.log(f"No puedo volver a {origen} ({resultado}).", "aviso")
                 return False
             ctx.nodo_actual = origen
         camino, coste = grafo.dijkstra(origen, destino)
         if not camino:
-            ctx.log(f"No hay camino de {origen} a {destino}.")
+            ctx.log(f"No hay camino de {origen} a {destino}.", "aviso")
             return False
         bloqueado = False
         for siguiente in camino[1:]:
             nodo = grafo.nodos[siguiente]
             resultado = await ir_a_punto(ctx, nodo.x, nodo.y)
             if resultado == piloto.LEVANTADO:
-                await ctx.notificador.enviar_texto("⚠️ Me han levantado del suelo. Al dejarme, me relocalizo.")
-                ctx.log("El robot ha sido levantado.")
+                await ctx.notificador.enviar_texto("⚠️ <b>Me han levantado del suelo.</b> Al dejarme, me relocalizo.")
+                ctx.log("El robot ha sido levantado.", "alerta")
                 return False
             if resultado != piloto.OK:
-                ctx.log(f"Tramo {ctx.nodo_actual} - {siguiente} bloqueado ({resultado}): replanifico.")
+                ctx.log(f"Tramo {ctx.nodo_actual} - {siguiente} bloqueado ({resultado}): replanifico.", "aviso")
                 grafo.bloquear(ctx.nodo_actual, siguiente)
-                await ctx.notificador.enviar_texto(f"⚠️ Paso bloqueado entre {ctx.nodo_actual} y {siguiente}: "
+                await ctx.notificador.enviar_texto(f"⚠️ <b>Paso bloqueado</b> entre {ctx.nodo_actual} y {siguiente}: "
                                                    "busco otro camino.")
                 bloqueado = True
                 break

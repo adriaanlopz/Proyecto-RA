@@ -9,7 +9,17 @@ pip install -r requirements.txt
 python main.py --simulado --visor
 ```
 
-Hace el mapeo y dos rondas en un museo simulado de dos salas, en unos segundos. Con `--visor`, el gemelo 3D se ve en http://localhost:8000. Las fotos y los planos de cada alerta quedan en `datos/avisos/`.
+Hace el mapeo y dos rondas en un museo simulado de dos salas, en unos segundos. Las fotos y los planos de cada alerta quedan en `datos/avisos/` y el informe de cada ronda, en `datos/informes/`. Para ver el gemelo después de la demo: `python gemelo/servidor.py` y abrir http://localhost:8000.
+
+## Lo que se ve
+
+| Pieza | Qué muestra |
+|---|---|
+| **Visor 3D** (`--visor`, http://localhost:8000) | El museo en 3D en directo: salas, paredes, marcas, mapa aprendido, obras sobre pedestales, el robot con el portátil encima y el anillo de luz del color de su estado, su recorrido, alertas con anillos rojos que laten y el intruso con su rastro. Panel con las alertas (clic para ver la foto y el plano), los informes de cada ronda y el registro. Vistas 3D, planta y «seguir robot». Se abre desde cualquier móvil o portátil de la misma red |
+| **Alerta de Telegram** | Foto con marco de cámara de seguridad (REC, hora, ronda) y recuadros de detección; texto con el tipo, la sala, la obra más cercana y las coordenadas; botones «Atendida» y «Es normal»; y el plano con una diana roja donde está el problema |
+| **Persecución** | Aviso al empezar, posición cada 5 s y, al terminar, un plano con el camino que ha seguido el intruso |
+| **Informe de ronda** | Página HTML con los indicadores de la ronda, el plano con el recorrido y las alertas numeradas, las tarjetas de cada alerta con su foto y el registro. Se envía por Telegram y se abre desde el visor |
+| **Consola** | Registro con colores: azul para el mapa, verde para lo que va bien, amarillo para los avisos, rojo para las alertas y morado para la persecución |
 
 Qué pasa en la demo simulada:
 
@@ -27,7 +37,7 @@ Qué pasa en la demo simulada:
 python -m unittest discover -s tests -t .
 ```
 
-23 pruebas: geometría, grafo y Dijkstra, cierre de bucle, vigilancia, cámara, persecución, piloto, Telegram y la misión completa simulada.
+31 pruebas: geometría, grafo y Dijkstra, cierre de bucle, vigilancia, cámara, persecución, piloto, Telegram, mensajes, plano, fotos, informe, servidor del visor y la misión completa simulada.
 
 ## Con el Create 3
 
@@ -51,15 +61,16 @@ python main.py --solo-rondas --rondas 3  # con el mapa ya guardado
 | `museo.json` | Salas y paredes del entorno real |
 | `nucleo/` | Tipos comunes (pose, marca vista, objeto visto) y geometría |
 | `robot/` | Interfaz del robot, adaptador del Create 3 (mismas llamadas y calibración IR que la Lab 02) y piloto reactivo |
-| `vision/` | Cámara, marcas ArUco y calibración, YOLO, detección de movimiento y distancia a los objetos |
+| `vision/` | Cámara, marcas ArUco y calibración, YOLO, detección de movimiento, distancia a los objetos y marco de las fotos |
 | `mapa/` | Grafo con Dijkstra, localización con marcas y SLAM topológico con cierre de bucle |
-| `gemelo/` | Gemelo digital en JSON y visor 3D web |
+| `gemelo/` | Gemelo digital en JSON, visor 3D web y su servidor |
 | `vigilancia/` | Objetos nuevos y desaparecidos, y su ubicación en el plano |
 | `persecucion/` | Protocolo de persecución (máquina de estados) y su ejecución |
-| `avisos/` | Telegram con botones, consola y plano en PNG |
+| `avisos/` | Telegram con botones, consola, textos de los avisos, plano en PNG e informe HTML de cada ronda |
 | `mision/` | Exploración, rondas y máquina de estados de la misión |
 | `simulador/` | Museo, robot y cámara simulados, y métricas de error |
 | `tests/` | Pruebas automáticas |
+| `field_tests/` | Pruebas con el robot real y guía por sesiones |
 
 ## Parámetros de la persecución (`config.py`)
 

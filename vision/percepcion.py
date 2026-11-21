@@ -13,6 +13,7 @@ from vision import vision
 from vision.detector import DetectorObjetos
 from vision.geometria_camara import medir_objeto
 from vision.movimiento import DetectorMovimiento
+from vision.overlay import AMBAR, ROJO, Lienzo, caja_deteccion, marco_vigilancia
 
 
 def _solapan(a, b):
@@ -29,6 +30,7 @@ class PercepcionCamara:
         self.ultima = None
         self.numero = 0
         self.cajas = []
+        self.ultimo_aviso_sin_imagen = -1e9
 
     def _parametros(self, imagen):
         alto, ancho = imagen.shape[:2]
@@ -38,7 +40,7 @@ class PercepcionCamara:
     def _analizar(self, imagen, quieto):
         matriz, distorsion = self._parametros(imagen)
         fx, fy, cx, cy = matriz[0, 0], matriz[1, 1], matriz[0, 2], matriz[1, 2]
-        marcas = [MarcaVista(m.id, m.distancia, m.rumbo, m.giro)
+        marcas = [MarcaVista(m.id, m.distancia, m.rumbo, m.giro, tuple(m.giros))
                   for m in vision.detectar_marcas(imagen, matriz, distorsion, config.LADO_MARCA_CM)]
         detecciones = self.detector.detectar(imagen)
         cambios = self.movimiento.detectar(imagen) if quieto else []
@@ -55,28 +57,34 @@ class PercepcionCamara:
                 rumbo, dist = medir_objeto(caja, "movimiento", cx, cy, fx, fy, config.CAMARA_ALTURA_CM,
                                            config.CAMARA_INCLINACION_GRADOS)
                 objetos.append(ObjetoVisto("movimiento", rumbo, dist, 0.5, caja, True))
-        self.cajas = [(o.clase, o.caja) for o in objetos]
+        self.cajas = [(o.clase, o.caja, o.confianza, o.distancia) for o in objetos]
         return marcas, objetos
 
     async def observar(self, quieto=True):
         imagen, self.numero = await asyncio.to_thread(self.camara.esperar_imagen, 5.0, self.numero)
         instante = asyncio.get_running_loop().time()
         if imagen is None:
+            if instante - self.ultimo_aviso_sin_imagen > 10.0:
+                print("[Visión] No llega imagen de la cámara: el robot sigue, pero no ve nada.")
+                self.ultimo_aviso_sin_imagen = instante
             return Observacion(instante)
         self.ultima = imagen
         marcas, objetos = await asyncio.to_thread(self._analizar, imagen, quieto)
         return Observacion(instante, marcas, objetos)
 
-    async def foto(self):
-        """JPEG de la última imagen con los recuadros de lo detectado."""
+    async def foto(self, titulo="VIGILANTE", resaltar=None):
+        """JPEG de la última imagen con marco de cámara de seguridad y los recuadros de lo detectado.
+
+        resaltar: clase que se dibuja en rojo (la de la alerta); el resto, en ámbar.
+        """
         if self.ultima is None:
             return None
-        imagen = self.ultima.copy()
-        for clase, (x1, y1, x2, y2) in self.cajas:
-            cv2.rectangle(imagen, (int(x1), int(y1)), (int(x2), int(y2)), (0, 0, 255), 2)
-            cv2.putText(imagen, clase, (int(x1), max(15, int(y1) - 6)), cv2.FONT_HERSHEY_SIMPLEX, 0.6,
-                        (0, 0, 255), 2, cv2.LINE_AA)
-        ok, datos = cv2.imencode(".jpg", imagen)
+        lienzo = Lienzo(self.ultima.copy())
+        for clase, caja, confianza, dist in self.cajas:
+            texto = f"{clase} {confianza:.2f}" + (f" · {dist / 100:.1f} m".replace(".", ",") if dist else "")
+            caja_deteccion(lienzo, caja, texto, ROJO if clase == resaltar else AMBAR)
+        marco_vigilancia(lienzo, titulo)
+        ok, datos = cv2.imencode(".jpg", lienzo.terminar(), [cv2.IMWRITE_JPEG_QUALITY, 90])
         return datos.tobytes() if ok else None
 
     def cerrar(self):

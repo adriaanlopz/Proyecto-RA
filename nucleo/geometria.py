@@ -54,9 +54,20 @@ def marca_en_mapa(pose, marca, camara_a_centro):
     return x, y, normalizar_angulo(pose.theta - 180.0 + marca.giro)
 
 
-def pose_desde_marca(marca, marca_x, marca_y, marca_theta, camara_a_centro):
-    """Pose del robot en el mapa a partir de una marca conocida (misma fórmula que vision.pose_robot)."""
-    theta = normalizar_angulo(marca_theta + 180.0 - marca.giro)
+def elegir_giro(marca, marca_theta, theta_aprox):
+    """De las soluciones posibles del giro de la marca, la que da un rumbo más parecido al que se estima."""
+    candidatos = [marca.giro, *marca.giros] if marca.giros else [marca.giro]
+    if theta_aprox is None:
+        return marca.giro
+    return min(candidatos, key=lambda g: abs(normalizar_angulo(marca_theta + 180.0 - g - theta_aprox)))
+
+
+def pose_desde_marca(marca, marca_x, marca_y, marca_theta, camara_a_centro, theta_aprox=None):
+    """Pose del robot en el mapa a partir de una marca conocida (misma fórmula que vision.pose_robot).
+
+    Con theta_aprox (el rumbo que cree tener el robot) se resuelve la ambigüedad de las marcas planas.
+    """
+    theta = normalizar_angulo(marca_theta + 180.0 - elegir_giro(marca, marca_theta, theta_aprox))
     t = math.radians(theta)
     r = math.radians(marca.rumbo)
     z = marca.distancia * math.cos(r)

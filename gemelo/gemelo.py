@@ -40,6 +40,9 @@ class Anomalia:
     instante: float
     estado: str = "pendiente"
     decidido_por: Optional[str] = None
+    foto: Optional[str] = None
+    plano: Optional[str] = None
+    trayectoria: list = field(default_factory=list)
 
 
 @dataclass
@@ -54,6 +57,7 @@ class Gemelo:
     robot: dict = field(default_factory=lambda: {"x": 0.0, "y": 0.0, "theta": 0.0, "estado": "inicio", "bateria": None})
     intruso: Optional[dict] = None
     ronda: int = 0
+    recorrido: list = field(default_factory=list)
 
     @classmethod
     def desde_museo(cls, ruta):
@@ -100,11 +104,16 @@ class Gemelo:
     def anomalia(self, id_anomalia):
         return next((a for a in self.anomalias if a.id == id_anomalia), None)
 
-    def registrar(self, texto, instante=None):
+    def registrar(self, texto, instante=None, tipo="info"):
         self.eventos.append({"instante": round(instante if instante is not None else time.time(), 2),
-                             "ronda": self.ronda, "texto": texto})
+                             "ronda": self.ronda, "texto": texto, "tipo": tipo})
 
     def actualizar_robot(self, pose, estado=None, bateria=None):
+        """Actualiza la pose del robot y añade un punto al recorrido si se ha movido más de 5 cm."""
+        ultimo = self.recorrido[-1] if self.recorrido else None
+        if ultimo is None or distancia(ultimo[0], ultimo[1], pose.x, pose.y) > 5.0:
+            self.recorrido.append([round(pose.x, 1), round(pose.y, 1), self.ronda])
+            del self.recorrido[:-3000]
         self.robot.update({"x": round(pose.x, 1), "y": round(pose.y, 1), "theta": round(pose.theta, 1)})
         if estado:
             self.robot["estado"] = estado
@@ -115,7 +124,7 @@ class Gemelo:
         return {"nombre": self.nombre, "ronda": self.ronda, "salas": self.salas, "paredes": self.paredes,
                 "grafo": self.grafo.a_dict(), "obras": [asdict(o) for o in self.obras],
                 "anomalias": [asdict(a) for a in self.anomalias], "eventos": self.eventos[-200:],
-                "robot": self.robot, "intruso": self.intruso}
+                "robot": self.robot, "intruso": self.intruso, "recorrido": self.recorrido}
 
     @classmethod
     def desde_dict(cls, datos):
@@ -124,7 +133,8 @@ class Gemelo:
                    obras=[Obra(**o) for o in datos.get("obras", [])],
                    anomalias=[Anomalia(**a) for a in datos.get("anomalias", [])],
                    eventos=datos.get("eventos", []), robot=datos.get("robot", {}),
-                   intruso=datos.get("intruso"), ronda=datos.get("ronda", 0))
+                   intruso=datos.get("intruso"), ronda=datos.get("ronda", 0),
+                   recorrido=datos.get("recorrido", []))
 
     def guardar(self, carpeta, copia_de_ronda=False):
         """Escribe gemelo.json (estado actual) y, si se pide, una copia fija de la ronda."""
@@ -133,7 +143,12 @@ class Gemelo:
         texto = json.dumps(self.a_dict(), ensure_ascii=False, indent=1)
         temporal = carpeta / "gemelo.json.tmp"
         temporal.write_text(texto, encoding="utf-8")
-        temporal.replace(carpeta / "gemelo.json")
+        for intento in range(5):
+            try:
+                temporal.replace(carpeta / "gemelo.json")
+                break
+            except PermissionError:
+                time.sleep(0.05 * (intento + 1))
         if copia_de_ronda:
             (carpeta / f"gemelo_ronda_{self.ronda:02d}.json").write_text(texto, encoding="utf-8")
 

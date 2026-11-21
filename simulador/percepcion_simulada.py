@@ -1,4 +1,8 @@
-"""Cámara simulada: genera las mismas observaciones que la percepción real a partir del mundo simulado."""
+"""Cámara simulada: genera las mismas observaciones que la percepción real a partir del mundo simulado.
+
+También dibuja la vista en primera persona de la webcam (pared, suelo en perspectiva, marcas y objetos) para que
+las fotos de las alertas de la simulación se parezcan a las reales.
+"""
 import math
 import random
 
@@ -8,6 +12,16 @@ import numpy as np
 import config
 from nucleo.geometria import a_robot, normalizar_angulo
 from nucleo.tipos import MarcaVista, ObjetoVisto, Observacion
+from vision.overlay import AMBAR, ROJO, Lienzo, caja_deteccion, marco_vigilancia
+
+ANCHO, ALTO = 640, 400
+FOCAL = (ANCHO / 2) / math.tan(math.radians(config.CAMPO_VISION_GRADOS / 2))
+HORIZONTE = ALTO // 2 - 20
+MEDIDAS = {"mochila": (32, 45), "jarrón": (22, 38), "planta": (40, 65), "silla": (45, 90), "peluche": (30, 35),
+           "persona": (50, 170), "robot": (34, 25)}
+"""Ancho y alto típicos (cm) de cada clase, para dibujarlas a escala."""
+COLORES = {"mochila": (40, 110, 200), "jarrón": (170, 110, 40), "planta": (60, 150, 60), "silla": (40, 70, 110),
+           "peluche": (70, 120, 170), "persona": (60, 50, 50), "robot": (70, 70, 70)}
 
 
 class PercepcionSimulada:
@@ -39,7 +53,7 @@ class PercepcionSimulada:
         return d, rumbo
 
     async def observar(self, quieto=True):
-        cx, cy, theta = self._camara()
+        _, _, theta = self._camara()
         marcas = []
         for m in self.mundo.marcas:
             medida = self._medir(m.x, m.y, config.ALCANCE_MARCAS_CM)
@@ -61,27 +75,121 @@ class PercepcionSimulada:
                 objetos.append(ObjetoVisto(intruso.clase, medida[1], medida[0], 0.9, en_movimiento=quieto))
         return Observacion(self.robot.ahora(), marcas, objetos)
 
-    async def foto(self):
-        """Imagen JPEG sintética con lo que hay delante: cada objeto es un rectángulo con su nombre."""
-        alto, ancho = 360, 480
-        imagen = np.full((alto, ancho, 3), (205, 200, 195), np.uint8)
-        imagen[alto // 2:, :] = (150, 140, 130)
+    async def foto(self, titulo="VIGILANTE", resaltar=None):
+        """Vista en primera persona con marco de cámara de seguridad y recuadros de detección (JPEG)."""
         pose = self.robot.real
-        visibles = [(o.clase, o.x, o.y, (60, 120, 200)) for o in self.mundo.objetos_presentes()]
-        if self.mundo.intruso and self.mundo.intruso.activo:
-            visibles.append((self.mundo.intruso.clase, self.mundo.intruso.x, self.mundo.intruso.y, (40, 40, 220)))
-        for clase, x, y, color in sorted(visibles, key=lambda v: -math.hypot(v[1] - pose.x, v[2] - pose.y)):
-            adelante, izquierda = a_robot(pose, x, y)
-            if adelante <= 10:
-                continue
-            rumbo = math.degrees(math.atan2(izquierda, adelante))
-            if abs(rumbo) > config.CAMPO_VISION_GRADOS / 2:
-                continue
-            u = int(ancho / 2 - rumbo / (config.CAMPO_VISION_GRADOS / 2) * ancho / 2)
-            tam = int(max(12, min(160, 6000 / adelante)))
-            cv2.rectangle(imagen, (u - tam // 2, alto // 2 - tam), (u + tam // 2, alto // 2 + tam // 3), color, -1)
-            cv2.putText(imagen, clase, (u - tam // 2, alto // 2 - tam - 6), cv2.FONT_HERSHEY_SIMPLEX, 0.5,
-                        (20, 20, 20), 1, cv2.LINE_AA)
-        cv2.putText(imagen, "SIMULACION", (10, 22), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (60, 60, 60), 1, cv2.LINE_AA)
-        ok, datos = cv2.imencode(".jpg", imagen)
+        lienzo = Lienzo(vista_en_primera_persona(self.mundo, pose))
+        for clase, caja, dist in cajas_visibles(self.mundo, pose):
+            texto = f"{clase} 0,9{len(clase) % 9} · {dist / 100:.1f} m".replace(".", ",")
+            caja_deteccion(lienzo, caja, texto, ROJO if clase == resaltar else AMBAR)
+        marco_vigilancia(lienzo, f"{titulo} · SIMULACIÓN")
+        ok, datos = cv2.imencode(".jpg", lienzo.terminar(), [cv2.IMWRITE_JPEG_QUALITY, 90])
         return datos.tobytes() if ok else None
+
+
+def _proyectar(pose, x, y):
+    """(u, distancia hacia delante) de un punto del suelo en la imagen, o None si está detrás o fuera."""
+    adelante, izquierda = a_robot(pose, x, y)
+    adelante -= config.CAMARA_A_CENTRO_CM
+    if adelante <= 15:
+        return None
+    u = ANCHO / 2 - FOCAL * izquierda / adelante
+    if u < -100 or u > ANCHO + 100:
+        return None
+    return u, adelante
+
+
+def _entidades(mundo, pose):
+    entidades = [(o.clase, o.x, o.y) for o in mundo.objetos_presentes()]
+    if mundo.intruso and mundo.intruso.activo:
+        entidades.append((mundo.intruso.clase, mundo.intruso.x, mundo.intruso.y))
+    visibles = []
+    for clase, x, y in entidades:
+        proyeccion = _proyectar(pose, x, y)
+        if proyeccion and mundo.hay_linea_de_vista(pose.x, pose.y, x, y):
+            visibles.append((clase, x, y, *proyeccion))
+    return sorted(visibles, key=lambda e: -e[4])
+
+
+def cajas_visibles(mundo, pose):
+    """Recuadros (clase, (x1, y1, x2, y2), distancia) de lo que se ve, de lejos a cerca, como los daría YOLO."""
+    cajas = []
+    for clase, x, y, u, z in _entidades(mundo, pose):
+        ancho_cm, alto_cm = MEDIDAS.get(clase, (30, 40))
+        base = HORIZONTE + FOCAL * config.CAMARA_ALTURA_CM / z
+        w, h = FOCAL * ancho_cm / z, FOCAL * alto_cm / z
+        cajas.append((clase, (u - w / 2, base - h, u + w / 2, base), math.hypot(*a_robot(pose, x, y))))
+    return cajas
+
+
+def _dibujar_objeto(imagen, clase, caja):
+    x1, y1, x2, y2 = (int(v) for v in caja)
+    w, h = x2 - x1, y2 - y1
+    color = COLORES.get(clase, (90, 90, 90))
+    cx = (x1 + x2) // 2
+    cv2.ellipse(imagen, (cx, y2), (max(4, w // 2), max(2, h // 12)), 0, 0, 360, (95, 100, 105), -1, cv2.LINE_AA)
+    if clase == "persona":
+        cv2.circle(imagen, (cx, y1 + h // 10), max(3, h // 10), (90, 120, 160), -1, cv2.LINE_AA)
+        cv2.rectangle(imagen, (x1 + w // 6, y1 + h // 5), (x2 - w // 6, y1 + int(h * 0.62)), color, -1)
+        cv2.rectangle(imagen, (x1 + w // 4, y1 + int(h * 0.6)), (cx - 2, y2), (40, 40, 60), -1)
+        cv2.rectangle(imagen, (cx + 2, y1 + int(h * 0.6)), (x2 - w // 4, y2), (40, 40, 60), -1)
+    elif clase == "planta":
+        cv2.rectangle(imagen, (x1 + w // 4, y1 + int(h * 0.6)), (x2 - w // 4, y2), (50, 80, 140), -1)
+        for dx, dy, r in ((0, 0.35, 0.33), (-0.22, 0.45, 0.25), (0.22, 0.45, 0.25), (0, 0.15, 0.22)):
+            cv2.circle(imagen, (int(cx + dx * w), int(y1 + dy * h)), max(3, int(r * w)), color, -1, cv2.LINE_AA)
+    elif clase == "jarrón":
+        cv2.ellipse(imagen, (cx, y1 + int(h * 0.62)), (max(3, w // 2), max(3, int(h * 0.36))), 0, 0, 360, color, -1,
+                    cv2.LINE_AA)
+        cv2.rectangle(imagen, (cx - w // 6, y1), (cx + w // 6, y1 + h // 3), color, -1)
+    elif clase == "silla":
+        grosor = max(2, w // 12)
+        cv2.rectangle(imagen, (x1, y1 + int(h * 0.5)), (x2, y1 + int(h * 0.58)), color, -1)
+        cv2.rectangle(imagen, (x1, y1), (x1 + grosor * 2, y1 + int(h * 0.55)), color, -1)
+        for x in (x1, x2 - grosor):
+            cv2.rectangle(imagen, (x, y1 + int(h * 0.55)), (x + grosor, y2), color, -1)
+    elif clase == "peluche":
+        cv2.circle(imagen, (cx, y1 + int(h * 0.68)), max(3, int(w * 0.45)), color, -1, cv2.LINE_AA)
+        cv2.circle(imagen, (cx, y1 + int(h * 0.25)), max(3, int(w * 0.3)), color, -1, cv2.LINE_AA)
+        for dx in (-0.25, 0.25):
+            cv2.circle(imagen, (int(cx + dx * w), y1 + int(h * 0.05)), max(2, int(w * 0.12)), color, -1, cv2.LINE_AA)
+    else:
+        cv2.rectangle(imagen, (x1, y1 + h // 8), (x2, y2), color, -1)
+        cv2.rectangle(imagen, (x1 + w // 4, y1), (x2 - w // 4, y1 + h // 5), color, 2)
+
+
+def _dibujar_marca(imagen, pose, marca):
+    proyeccion = _proyectar(pose, marca.x, marca.y)
+    if not proyeccion:
+        return
+    u, z = proyeccion
+    lado = int(FOCAL * config.LADO_MARCA_CM / z)
+    centro_v = int(HORIZONTE - FOCAL * (40 - config.CAMARA_ALTURA_CM) / z)
+    x1, y1 = int(u - lado / 2), centro_v - lado // 2
+    cv2.rectangle(imagen, (x1 - 3, y1 - 3), (x1 + lado + 3, y1 + lado + 3), (255, 255, 255), -1)
+    cv2.rectangle(imagen, (x1, y1), (x1 + lado, y1 + lado), (0, 0, 0), -1)
+    celda = max(1, lado // 6)
+    for i in range(1, 5):
+        for j in range(1, 5):
+            if (i * 7 + j * 3 + marca.id) % 3 == 0:
+                cv2.rectangle(imagen, (x1 + i * celda, y1 + j * celda), (x1 + (i + 1) * celda, y1 + (j + 1) * celda),
+                              (255, 255, 255), -1)
+
+
+def vista_en_primera_persona(mundo, pose):
+    """Lo que vería la webcam: pared, suelo con baldosas en perspectiva, marcas en las paredes y objetos."""
+    filas = np.arange(ALTO)[:, None]
+    pared = np.clip(np.array([215, 222, 228]) - 20 * filas / HORIZONTE, 0, 255)
+    suelo = np.array([120, 132, 146]) + 30 * (filas - HORIZONTE) / (ALTO - HORIZONTE)
+    imagen = np.where(filas < HORIZONTE, pared, suelo).astype(np.uint8)[:, None, :].repeat(ANCHO, axis=1)
+    for i in range(-12, 13):
+        cv2.line(imagen, (ANCHO // 2, HORIZONTE), (ANCHO // 2 + i * 120, ALTO), (110, 122, 135), 1, cv2.LINE_AA)
+    for z in (60, 90, 140, 220, 380):
+        v = int(HORIZONTE + FOCAL * config.CAMARA_ALTURA_CM / z)
+        cv2.line(imagen, (0, v), (ANCHO, v), (112, 124, 137), 1, cv2.LINE_AA)
+    cv2.line(imagen, (0, HORIZONTE), (ANCHO, HORIZONTE), (150, 150, 150), 2)
+    for marca in mundo.marcas:
+        if mundo.hay_linea_de_vista(pose.x, pose.y, marca.x, marca.y):
+            _dibujar_marca(imagen, pose, marca)
+    for clase, caja, _ in cajas_visibles(mundo, pose):
+        _dibujar_objeto(imagen, clase, caja)
+    return imagen
