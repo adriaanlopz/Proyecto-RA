@@ -1,38 +1,83 @@
 # Vigilante de museo · Robots Autónomos · Equipo 05
 
-Robot vigilante de museo sobre el iRobot Create 3, con un portátil a bordo que hace de cerebro y de cámara. En un entorno cerrado con marcas ArUco, el robot recorre las salas sin mapa previo y construye él solo un mapa topológico mediante SLAM. El mapa se guarda como un **gemelo digital** del museo (salas, obras y posición del robot). En cada ronda compara lo que ve con el gemelo: si aparece un objeto nuevo o falta una obra, saca una foto y la envía por Telegram con **su ubicación** en el plano. Si detecta un intruso en movimiento, activa un **protocolo de persecución** con límites de velocidad, distancia y tiempo, y después vuelve a la ronda o a la base.
+Robot vigilante de museo sobre el iRobot Create 3, con un portátil a bordo que hace de cerebro y de cámara. En un entorno cerrado con marcas ArUco, el robot recorre las salas sin mapa previo y construye él solo un mapa topológico mediante **SLAM**. El mapa se guarda como un **gemelo digital** del museo (salas, obras y posición del robot) que se ve en 3D desde el navegador. En cada ronda compara lo que ve con el gemelo: si aparece un objeto nuevo o falta una obra, saca una foto y la envía por Telegram con **su ubicación** en el plano. Si detecta un intruso en movimiento, activa un **protocolo de persecución** con límites de velocidad, distancia y tiempo, y después vuelve a la ronda o a la base.
+
+## Probarlo sin robot (simulador)
+
+```bash
+pip install -r requirements.txt
+python main.py --simulado --visor
+```
+
+Hace el mapeo y dos rondas en un museo simulado de dos salas, en unos segundos. Con `--visor`, el gemelo 3D se ve en http://localhost:8000. Las fotos y los planos de cada alerta quedan en `datos/avisos/`.
+
+Qué pasa en la demo simulada:
+
+| Momento | Qué hace el robot |
+|---|---|
+| Mapeo | Encuentra las 7 marcas, crea el grafo, corrige la deriva con el cierre de bucle y guarda 4 obras de referencia |
+| Ronda 1 | Aparece una mochila: la confirma y avisa con foto y ubicación. Falta la escultura: avisa al final. Entra un intruso: lo sigue 30 s e informa cada 5 s de dónde está |
+| Decisión | La mochila se marca como «Es normal» y pasa a formar parte del museo |
+| Ronda 2 | Ya no avisa de la mochila; sigue avisando de la escultura que falta |
+| Final | Vuelve a la base y se acopla |
+
+## Pruebas
+
+```bash
+python -m unittest discover -s tests -t .
+```
+
+23 pruebas: geometría, grafo y Dijkstra, cierre de bucle, vigilancia, cámara, persecución, piloto, Telegram y la misión completa simulada.
+
+## Con el Create 3
+
+1. **Entorno:** describir las salas y paredes en `museo.json` (cm, origen en la base, eje x hacia donde mira el robot al salir).
+2. **Marcas:** imprimir `vision/imprimir/marcas_aruco_A4.pdf`. La **marca 0 va detrás de la base**: ancla el mapa. El resto, en las paredes, de forma que cada una se vea desde otra (a menos de 3 m).
+3. **Cámara:** calibrar la webcam con el portátil ya montado (`python vision/calibrar_camara.py`) y medir su altura en `config.py` (`CAMARA_ALTURA_CM`).
+4. **Telegram:** crear un bot con @BotFather, copiar `.env.example` a `.env` y poner `TELEGRAM_TOKEN` y `TELEGRAM_CHAT_ID`. Sin `.env`, los avisos salen por consola.
+5. **Ejecutar** con el robot en la base:
+
+```bash
+python main.py --visor                 # mapeo y 1 ronda
+python main.py --solo-rondas --rondas 3  # con el mapa ya guardado
+```
 
 ## Estructura
 
-| Carpeta | Qué contiene | Responsable |
+| Carpeta | Qué contiene |
+|---|---|
+| `main.py` | Arranque: simulado o con el robot, visor y número de rondas |
+| `config.py` | Todos los parámetros (cm, grados, segundos) |
+| `museo.json` | Salas y paredes del entorno real |
+| `nucleo/` | Tipos comunes (pose, marca vista, objeto visto) y geometría |
+| `robot/` | Interfaz del robot, adaptador del Create 3 (mismas llamadas y calibración IR que la Lab 02) y piloto reactivo |
+| `vision/` | Cámara, marcas ArUco y calibración, YOLO, detección de movimiento y distancia a los objetos |
+| `mapa/` | Grafo con Dijkstra, localización con marcas y SLAM topológico con cierre de bucle |
+| `gemelo/` | Gemelo digital en JSON y visor 3D web |
+| `vigilancia/` | Objetos nuevos y desaparecidos, y su ubicación en el plano |
+| `persecucion/` | Protocolo de persecución (máquina de estados) y su ejecución |
+| `avisos/` | Telegram con botones, consola y plano en PNG |
+| `mision/` | Exploración, rondas y máquina de estados de la misión |
+| `simulador/` | Museo, robot y cámara simulados, y métricas de error |
+| `tests/` | Pruebas automáticas |
+
+## Parámetros de la persecución (`config.py`)
+
+| Parámetro | Valor | Por qué |
 |---|---|---|
-| `main.py` | Máquina de estados de la misión: mapear, ronda, investigar, avisar, perseguir y volver a la base | |
-| `config.py` | Parámetros: velocidades, distancias, tiempos y batería | |
-| `robot/` | Conexión Bluetooth, movimiento, sensores y vuelta a la base | |
-| `vision/` | Cámara, marcas ArUco y calibración (ya funciona), YOLO y detección de movimiento | |
-| `mapa/` | SLAM topológico: nodos, aristas, cierre de bucle y Dijkstra | |
-| `gemelo/` | El museo en JSON, comparación entre rondas y visor 3D | |
-| `vigilancia/` | Objeto nuevo o desaparecido y su posición en el plano | |
-| `persecucion/` | Protocolo de persecución | |
-| `avisos/` | Telegram (y correo, si se añade) | |
-| `simulador/` | Robot falso para programar sin el robot | |
+| Confirmación | 5 imágenes | Evita falsas alarmas por sombras o cambios de luz |
+| Velocidad máxima | 25 cm/s | Margen de seguridad y el portátil no se desliza |
+| Distancia de seguimiento | 100 cm; para a menos de 70 cm | Nunca hay contacto |
+| Tiempo máximo | 30 s | Después vuelve a la ronda |
+| Perdido | 3 s sin verlo, gira 360° buscándolo | |
+| Avisos | Al empezar, cada 5 s y al terminar | Lo útil es saber por dónde huye |
 
-## Instalación
+## Limitaciones conocidas
 
-```bash
-python -m venv .venv
-.venv\Scripts\activate
-pip install -r requirements.txt
-copy .env.example .env
-```
-
-Después se rellena `.env` con el token y el chat del bot de Telegram.
-
-## Ejecución
-
-```bash
-python main.py
-```
+- La distancia a los objetos con la cámara supone que están apoyados en el suelo y que el suelo es plano.
+- La detección de movimiento solo funciona con el robot parado; mientras persigue, sigue a las personas con YOLO.
+- El robot va a unos 0,3 m/s como mucho: sigue y documenta al intruso, no lo alcanza.
+- Sin probar todavía con el robot real: ajustes de calibración, acoplamiento con el portátil encima y alcance real de las marcas.
 
 ## Reglas del equipo
 
