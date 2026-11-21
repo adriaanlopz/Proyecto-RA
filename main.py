@@ -39,7 +39,7 @@ def ejecutar_simulado(args):
     from mision.mision import Mision, contexto_simulado
     from simulador.evaluacion import error_del_mapa
     ctx, mundo = contexto_simulado(config.DATOS, respuestas_automaticas={"nuevo": "normal"})
-    resumenes = asyncio.run(Mision(ctx, rondas=args.rondas or 2).ejecutar())
+    resumenes = asyncio.run(Mision(ctx, rondas=2 if args.rondas is None else args.rondas).ejecutar())
     print("\nResumen de las rondas:")
     for r in resumenes:
         print(f"  Ronda {r['ronda']}: {r['nodos']} nodos, {r['nuevos']} nuevos, {r['desaparecidos']} desaparecidas, "
@@ -69,7 +69,7 @@ def ejecutar_real(args):
     sdk = conectar()
     robot = RobotCreate3(sdk)
     ctx = Contexto(robot, percepcion, gemelo, slam, crear_notificador(config.DATOS), config.DATOS)
-    mision = Mision(ctx, rondas=args.rondas or 1, mapear=not args.solo_rondas)
+    mision = Mision(ctx, rondas=1 if args.rondas is None else args.rondas, mapear=not args.solo_rondas)
 
     from irobot_edu_sdk.robots import event
 
