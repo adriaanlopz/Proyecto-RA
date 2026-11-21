@@ -1,0 +1,30 @@
+"""Interfaz de los avisos y elección del canal (Telegram si está configurado, consola si no)."""
+import os
+
+from dotenv import load_dotenv
+
+
+class Notificador:
+    """Canal por el que el robot avisa a las personas y recibe sus decisiones."""
+
+    async def enviar_texto(self, texto):
+        raise NotImplementedError
+
+    async def enviar_alerta(self, anomalia, texto, foto=None, plano=None):
+        """Envía una anomalía con su foto, su plano y los botones «Atendida» y «Es normal»."""
+        raise NotImplementedError
+
+    async def leer_decisiones(self):
+        """Lista de (id de anomalía, decisión, quién) recibidas desde la última llamada."""
+        return []
+
+
+def crear_notificador(carpeta_datos, respuestas_automaticas=None):
+    """Telegram si hay TELEGRAM_TOKEN y TELEGRAM_CHAT_ID en .env; si no, avisos por consola."""
+    load_dotenv()
+    token, chat = os.getenv("TELEGRAM_TOKEN"), os.getenv("TELEGRAM_CHAT_ID")
+    if token and chat:
+        from avisos.telegram import NotificadorTelegram
+        return NotificadorTelegram(token, chat)
+    from avisos.consola import NotificadorConsola
+    return NotificadorConsola(carpeta_datos, respuestas_automaticas)
