@@ -2,6 +2,7 @@ irobot-edu-sdk
 opencv-python>=4.7
 numpy
 pillow
+matplotlib
 ultralytics
 requests
 python-dotenv
