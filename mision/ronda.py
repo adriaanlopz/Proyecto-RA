@@ -4,15 +4,20 @@
   - Obra desaparecida: al terminar la ronda, va al nodo más cercano, mira el hueco y envía la foto.
   - Intruso: interrumpe la ronda y aplica el protocolo de persecución; después sigue por donde iba.
   - Decisiones: «Es normal» enseña al gemelo (la obra nueva pasa a la referencia o la desaparecida se quita).
+  - Al terminar: resumen, plano con el recorrido e informe HTML de la ronda.
 """
+import time
+
 import config
+from avisos import mensajes
+from avisos.informe import generar_informe
 from avisos.plano import dibujar_plano
+from mision.acciones import barrido, ir_a_nodo, observar_quieto
 from nucleo.geometria import distancia
 from persecucion.perseguir import perseguir
 from robot import piloto
-from mision.acciones import barrido, ir_a_nodo, observar_quieto
 from vigilancia.anomalias import Acumulador, coincide, desaparecidas, es_nuevo
-from vigilancia.localizacion import describir_ubicacion, posicion_objeto
+from vigilancia.localizacion import posicion_objeto
 
 
 async def procesar_decisiones(ctx):
@@ -25,13 +30,13 @@ async def procesar_decisiones(ctx):
         anomalia.estado, anomalia.decidido_por = decision, quien
         if decision == "normal" and anomalia.tipo == "nuevo":
             obra = gemelo.nueva_obra(anomalia.clase, anomalia.x, anomalia.y)
-            ctx.log(f"{id_anomalia} es normal ({quien}): {obra.nombre} pasa a formar parte del museo.")
+            ctx.log(f"{id_anomalia} es normal ({quien}): «{obra.nombre}» pasa a formar parte del museo.", "ok")
         elif decision == "normal" and anomalia.tipo == "desaparecido":
             for obra in [o for o in gemelo.obras if coincide(o, anomalia.clase, anomalia.x, anomalia.y, 1.0)]:
                 gemelo.quitar_obra(obra.id)
-            ctx.log(f"{id_anomalia} es normal ({quien}): la obra deja de vigilarse.")
+            ctx.log(f"{id_anomalia} es normal ({quien}): la obra deja de vigilarse.", "ok")
         else:
-            ctx.log(f"{id_anomalia} atendida por {quien}.")
+            ctx.log(f"{id_anomalia} atendida por {quien}.", "ok")
 
 
 async def _confirmar(ctx, avistamiento, intentos=3):
@@ -51,18 +56,23 @@ async def _confirmar(ctx, avistamiento, intentos=3):
     return vistas
 
 
-async def _alertar(ctx, tipo, clase, x, y, texto, excluir_obra=None):
+async def alertar(ctx, tipo, clase, x, y, que, excluir_obra=None, extra=None):
+    """Crea la anomalía, hace la foto y el plano, los guarda y los envía con los botones de decisión."""
     gemelo = ctx.gemelo
-    ubicacion = describir_ubicacion(gemelo, x, y, excluir_obra)
-    anomalia = gemelo.nueva_anomalia(tipo, clase, x, y, ubicacion, ctx.robot.ahora())
-    mensaje = f"{texto}\n📍 {ubicacion}\n🕒 Ronda {gemelo.ronda} · {anomalia.id}"
+    lugar, coordenadas = mensajes.ubicacion(gemelo, x, y, excluir_obra)
+    anomalia = gemelo.nueva_anomalia(tipo, clase, x, y, f"{lugar} ({coordenadas})", ctx.robot.ahora())
+    texto = mensajes.alerta(anomalia, que, lugar, coordenadas, extra)
+    titulo = mensajes.TITULOS.get(tipo, ("", tipo))[1].capitalize()
     await ctx.robot.luz("alarma", parpadeo=True)
     await ctx.robot.sonido("alarma")
-    ctx.log(f"{anomalia.id}: {texto} {ubicacion}")
+    ctx.log(f"{anomalia.id} · {titulo}: {que}. {lugar}", "alerta")
     await ctx.actualizar_gemelo("alarma", forzar=True)
-    titulo = {"nuevo": "objeto nuevo", "desaparecido": "obra desaparecida"}.get(tipo, tipo)
-    plano = dibujar_plano(gemelo, marcar=(x, y), titulo=f"{anomalia.id}: {titulo} ({clase})")
-    await ctx.notificador.enviar_alerta(anomalia, mensaje, await ctx.percepcion.foto(), plano)
+    foto = await ctx.percepcion.foto(f"{anomalia.id} · {titulo} · Ronda {gemelo.ronda}", resaltar=clase)
+    plano = dibujar_plano(gemelo, marcar=(x, y), etiqueta=f"{anomalia.id} · {que}", titulo=f"{anomalia.id} · {titulo}",
+                          subtitulo=f"{lugar} · {coordenadas}")
+    ctx.guardar_adjuntos(anomalia, foto, plano)
+    await ctx.notificador.enviar_alerta(anomalia, texto, foto, plano)
+    await ctx.actualizar_gemelo("ronda", forzar=True)
     await ctx.robot.luz("ronda")
     return anomalia
 
@@ -99,17 +109,23 @@ class Ronda:
         if self.intruso_visto:
             self.resumen["intrusos"] += 1
             await perseguir(ctx)
+            pose = await ctx.pose()
+            cercano = ctx.grafo.mas_cercano(pose.x, pose.y)
+            ctx.log(f"Vuelvo a la ronda por {cercano.nombre} y me relocalizo.", "tenue")
+            ctx.nodo_actual = cercano.nombre
+            await ir_a_nodo(ctx, cercano.nombre)
             return
         for objeto in list(self.vistos.objetos):
             if self._ya_avisado(objeto) or not es_nuevo(objeto, ctx.gemelo.obras, config.RADIO_MISMO_OBJETO_CM):
                 continue
-            if await _confirmar(ctx, objeto) < 2:
-                ctx.log(f"La {objeto.clase} no se confirma: no aviso.")
-                self.avisados.append(objeto)
-                continue
             self.avisados.append(objeto)
+            await ctx.robot.luz("aviso")
+            ctx.log(f"Veo algo nuevo ({objeto.clase}): me acerco a confirmarlo.", "aviso")
+            if await _confirmar(ctx, objeto) < 2:
+                ctx.log(f"La {objeto.clase} no se confirma: no aviso.", "tenue")
+                continue
             self.resumen["nuevos"] += 1
-            await _alertar(ctx, "nuevo", objeto.clase, objeto.x, objeto.y, f"🚨 Objeto nuevo: {objeto.clase}")
+            await alertar(ctx, "nuevo", objeto.clase, objeto.x, objeto.y, objeto.clase)
 
     def _revisada(self, obra):
         """Una obra solo cuenta como desaparecida si en esta ronda se ha visitado algún nodo cerca de ella."""
@@ -125,26 +141,46 @@ class Ronda:
                 await piloto.mirar_a(ctx.robot, ctx.localizador, obra.x, obra.y)
                 await observar_quieto(ctx)
             self.resumen["desaparecidos"] += 1
-            await _alertar(ctx, "desaparecido", obra.clase, obra.x, obra.y,
-                           f"🚨 Falta la obra «{obra.nombre}»", excluir_obra=obra.id)
+            await alertar(ctx, "desaparecido", obra.clase, obra.x, obra.y, f"«{obra.nombre}»", excluir_obra=obra.id,
+                          extra="No está donde la dejé en el mapa de referencia.")
+
+    async def _cerrar(self, inicio_reloj, inicio_robot, correcciones_previas):
+        """Resumen, plano con el recorrido e informe HTML de la ronda."""
+        ctx = self.ctx
+        self.resumen["bloqueos"] = sum(a.bloqueada for a in ctx.grafo.aristas.values())
+        self.resumen["duracion_s"] = ctx.robot.ahora() - inicio_robot
+        self.resumen["inicio"] = inicio_reloj
+        nuevas = ctx.localizador.correcciones[correcciones_previas:]
+        if nuevas:
+            self.resumen["correccion_media_cm"] = sum(c[0] for c in nuevas) / len(nuevas)
+        texto = mensajes.resumen_ronda(self.resumen)
+        ctx.log(mensajes.plano(texto).replace("\n", " · "), "ok")
+        await ctx.actualizar_gemelo("ronda terminada", copia_de_ronda=True)
+        await ctx.notificador.enviar_texto(texto)
+        ruta, datos = generar_informe(ctx.gemelo, self.resumen, ctx.carpeta_datos)
+        self.resumen["informe"] = str(ruta)
+        await ctx.notificador.enviar_documento(ruta.name, datos, f"📄 Informe de la ronda {self.numero}")
 
     async def ejecutar(self):
         """Hace la ronda. Devuelve «bateria» si hay que volver a cargar, «ok» si termina."""
         ctx = self.ctx
+        inicio_reloj, inicio_robot = time.time(), ctx.robot.ahora()
+        correcciones_previas = len(ctx.localizador.correcciones)
         ctx.gemelo.ronda = self.numero
         if ctx.al_empezar_ronda:
             ctx.al_empezar_ronda(self.numero)
         ctx.grafo.desbloquear_todas()
         await ctx.robot.luz("ronda")
-        ctx.log(f"Empieza la ronda {self.numero}.")
+        ctx.log(f"Empieza la ronda {self.numero}.", "mapa")
         orden = [ctx.nodo_actual] + ctx.grafo.recorrido_ronda(ctx.nodo_actual)
         for destino in [n for n in orden if n != "BASE"]:
             await procesar_decisiones(ctx)
             if await ctx.robot.bateria() < config.BATERIA_MINIMA_PCT:
-                ctx.log("Batería baja: interrumpo la ronda y vuelvo a la base.")
+                ctx.log("Batería baja: interrumpo la ronda y vuelvo a la base.", "aviso")
+                await self._cerrar(inicio_reloj, inicio_robot, correcciones_previas)
                 return "bateria"
             if not await ir_a_nodo(ctx, destino):
-                ctx.log(f"No he podido llegar a {destino}.")
+                ctx.log(f"No he podido llegar a {destino}.", "aviso")
                 continue
             self.resumen["nodos"] += 1
             pose = await ctx.pose()
@@ -155,11 +191,5 @@ class Ronda:
             await self._vigilar_nodo()
         await self._revisar_desaparecidas()
         await procesar_decisiones(ctx)
-        self.resumen["bloqueos"] = sum(a.bloqueada for a in ctx.grafo.aristas.values())
-        r = self.resumen
-        texto = (f"✅ Ronda {self.numero} terminada: {r['nodos']} nodos visitados, {r['nuevos']} objetos nuevos, "
-                 f"{r['desaparecidos']} obras desaparecidas, {r['intrusos']} intrusos.")
-        ctx.log(texto)
-        await ctx.notificador.enviar_texto(texto)
-        await ctx.actualizar_gemelo("ronda terminada", copia_de_ronda=True)
+        await self._cerrar(inicio_reloj, inicio_robot, correcciones_previas)
         return "ok"

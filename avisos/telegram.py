@@ -49,15 +49,24 @@ class NotificadorTelegram(Notificador):
     async def _api(self, metodo, datos=None, archivos=None):
         try:
             return await asyncio.to_thread(self._llamar, metodo, datos, archivos)
-        except requests.RequestException as error:
+        except (requests.RequestException, ValueError) as error:
             print(f"[Telegram] No se ha podido llamar a {metodo}: {error}")
             return None
 
     async def enviar_texto(self, texto):
-        await self._api("sendMessage", {"chat_id": self.chat_id, "text": texto})
+        await self._api("sendMessage", {"chat_id": self.chat_id, "text": texto, "parse_mode": "HTML"})
+
+    async def enviar_imagen(self, png, texto):
+        await self._api("sendPhoto", {"chat_id": self.chat_id, "caption": texto, "parse_mode": "HTML"},
+                        {"photo": ("plano.png", png, "image/png")})
+
+    async def enviar_documento(self, nombre, datos, texto):
+        await self._api("sendDocument", {"chat_id": self.chat_id, "caption": texto, "parse_mode": "HTML"},
+                        {"document": (nombre, datos, "text/html")})
 
     async def enviar_alerta(self, anomalia, texto, foto=None, plano=None):
-        datos = {"chat_id": self.chat_id, "caption": texto, "reply_markup": json.dumps(teclado(anomalia.id))}
+        datos = {"chat_id": self.chat_id, "caption": texto, "parse_mode": "HTML",
+                 "reply_markup": json.dumps(teclado(anomalia.id))}
         if foto:
             mensaje = await self._api("sendPhoto", datos, {"photo": ("foto.jpg", foto, "image/jpeg")})
         else:
@@ -66,8 +75,7 @@ class NotificadorTelegram(Notificador):
         if mensaje:
             self.mensajes[anomalia.id] = mensaje.get("message_id")
         if plano:
-            await self._api("sendPhoto", {"chat_id": self.chat_id, "caption": f"{anomalia.id}: ubicación en el plano"},
-                            {"photo": ("plano.png", plano, "image/png")})
+            await self.enviar_imagen(plano, f"🗺️ <b>{anomalia.id}</b>: ubicación en el plano")
 
     async def leer_decisiones(self):
         datos = {"timeout": 0, "allowed_updates": json.dumps(["callback_query"])}
@@ -88,5 +96,5 @@ class NotificadorTelegram(Notificador):
                 await self._api("editMessageReplyMarkup", {"chat_id": self.chat_id,
                                                            "message_id": self.mensajes.pop(id_anomalia),
                                                            "reply_markup": json.dumps({"inline_keyboard": []})})
-                await self.enviar_texto(f"{id_anomalia}: {DECISIONES[decision]} ({quien})")
+                await self.enviar_texto(f"☑️ <b>{id_anomalia}</b>: {DECISIONES[decision]} ({quien})")
         return decisiones

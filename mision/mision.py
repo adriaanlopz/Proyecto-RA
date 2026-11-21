@@ -33,7 +33,7 @@ class Mision:
 
     async def _volver_a_base(self):
         ctx = self.ctx
-        ctx.log("Vuelvo a la base.")
+        ctx.log("Vuelvo a la base.", "mapa")
         if "BASE" not in ctx.grafo.nodos:
             return
         llegado = await ir_a_nodo(ctx, "BASE")
@@ -43,7 +43,8 @@ class Mision:
         if llegado:
             await piloto.orientar(ctx.robot, ctx.localizador, 180.0)
             acoplado = await ctx.robot.acoplar()
-            ctx.log("Acoplado a la base." if acoplado else "No he podido acoplarme: me quedo delante de la base.")
+            ctx.log("Acoplado a la base." if acoplado else "No he podido acoplarme: me quedo delante de la base.",
+                    "ok" if acoplado else "aviso")
         await ctx.robot.luz("base")
 
     async def ejecutar(self):
@@ -53,7 +54,8 @@ class Mision:
             if self.estado == Estado.MAPEAR:
                 await Exploracion(ctx).ejecutar()
                 await ctx.notificador.enviar_texto(
-                    f"🗺️ Mapa del museo terminado: {len(ctx.grafo.nodos)} nodos y {len(ctx.gemelo.obras)} obras vigiladas.")
+                    f"🗺️ <b>Mapa del museo terminado</b>\n{len(ctx.grafo.nodos)} nodos · "
+                    f"{len(ctx.gemelo.obras)} obras vigiladas")
                 self.estado = Estado.RONDA
             numero = ctx.gemelo.ronda
             for _ in range(self.rondas):

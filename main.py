@@ -78,6 +78,7 @@ def ejecutar_real(args):
         try:
             await mision.ejecutar()
         finally:
+            await robot.parar()
             percepcion.cerrar()
             print("Misión terminada. Pulse Ctrl+C para desconectar.")
 

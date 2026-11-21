@@ -1,13 +1,18 @@
-"""Ejecuta el protocolo de persecución sobre el robot: confirma, avisa, sigue al intruso y vuelve."""
+"""Ejecuta el protocolo de persecución sobre el robot: confirma, avisa, sigue al intruso y vuelve.
+
+Durante la persecución guarda la trayectoria del intruso en el gemelo (el visor la dibuja en directo) y, al
+terminar, envía un plano con el camino que ha seguido.
+"""
 import config
+from avisos import mensajes
 from avisos.plano import dibujar_plano
 from nucleo.geometria import distancia
 from persecucion.protocolo import EstadoPersecucion, Parametros, ProtocoloPersecucion
 from robot.base import ANGULOS_IR
-from vigilancia.localizacion import describir_ubicacion, posicion_objeto
+from vigilancia.localizacion import posicion_objeto
 
 MOTIVOS = {
-    "descartado": "falsa alarma: el movimiento no se ha confirmado",
+    "descartado": "falsa alarma, el movimiento no se ha confirmado",
     "tiempo": f"se ha agotado el tiempo máximo ({config.TIEMPO_MAX_PERSECUCION_S:.0f} s)",
     "perdido": "le he perdido la pista",
     "zona": "ha salido de la zona vigilada",
@@ -19,13 +24,30 @@ def _elegir(intrusos):
     return min(conocidos, key=lambda o: o.distancia) if conocidos else (intrusos[0] if intrusos else None)
 
 
+async def _avisar_inicio(ctx, clase, punto, pose):
+    gemelo = ctx.gemelo
+    x, y = punto or (pose.x, pose.y)
+    lugar, coordenadas = mensajes.ubicacion(gemelo, x, y)
+    anomalia = gemelo.nueva_anomalia("intruso", clase, x, y, f"{lugar} ({coordenadas})", ctx.robot.ahora())
+    await ctx.robot.sonido("alarma")
+    ctx.log(f"{anomalia.id} · Intruso ({clase}) en {lugar}: le sigo.", "alerta")
+    foto = await ctx.percepcion.foto(f"{anomalia.id} · Intruso · Ronda {gemelo.ronda}", resaltar=clase)
+    plano = dibujar_plano(gemelo, marcar=(x, y), etiqueta=f"{anomalia.id} · intruso", titulo=f"{anomalia.id} · Intruso",
+                          subtitulo=f"{lugar} · {coordenadas}")
+    ctx.guardar_adjuntos(anomalia, foto, plano)
+    texto = mensajes.alerta(anomalia, clase, lugar, coordenadas, "Le sigo y aviso de su posición cada 5 s.")
+    await ctx.notificador.enviar_alerta(anomalia, texto, foto, plano)
+    return anomalia
+
+
 async def perseguir(ctx):
     """Bucle de persecución. Devuelve el motivo de fin («descartado», «tiempo», «perdido» o «zona»)."""
     robot, gemelo = ctx.robot, ctx.gemelo
     protocolo = ProtocoloPersecucion(Parametros.desde_config(config), robot.ahora())
-    anomalia, primera, ultima, clase = None, None, None, "intruso"
+    anomalia, clase, trayectoria = None, "intruso", []
+    robot.limpiar_eventos()
     await robot.luz("persecucion", parpadeo=True)
-    ctx.log("Algo se mueve: confirmando si es un intruso.")
+    ctx.log("Algo se mueve: confirmando si es un intruso.", "persecucion")
     while True:
         observacion = await ctx.percepcion.observar(quieto=protocolo.estado == EstadoPersecucion.CONFIRMANDO)
         pose = await ctx.pose()
@@ -35,10 +57,10 @@ async def perseguir(ctx):
             clase = objetivo.clase
             medida = (objetivo.rumbo, objetivo.distancia)
             punto = posicion_objeto(pose, objetivo, config.CAMARA_A_CENTRO_CM)
-            if punto:
-                ultima = punto
-                primera = primera or punto
-                gemelo.intruso = {"x": round(punto[0], 1), "y": round(punto[1], 1), "clase": clase}
+            if punto and (not trayectoria or distancia(*trayectoria[-1], *punto) > 8.0):
+                trayectoria.append((round(punto[0], 1), round(punto[1], 1)))
+                gemelo.intruso = {"x": trayectoria[-1][0], "y": trayectoria[-1][1], "clase": clase,
+                                  "rastro": trayectoria[-60:]}
         dentro = gemelo.dentro_del_museo(pose.x, pose.y, margen=-30.0)
         comando = protocolo.actualizar(robot.ahora(), medida, dentro)
 
@@ -49,20 +71,13 @@ async def perseguir(ctx):
 
         for aviso in comando.avisos:
             if aviso == "inicio":
-                await robot.sonido("alarma")
-                x, y = ultima or (pose.x, pose.y)
-                texto_ubicacion = describir_ubicacion(gemelo, x, y)
-                anomalia = gemelo.nueva_anomalia("intruso", clase, x, y, texto_ubicacion, robot.ahora())
-                texto = f"🚨 Intruso detectado ({clase}) en {texto_ubicacion}. Le sigo y voy informando."
-                ctx.log(texto)
-                await ctx.notificador.enviar_alerta(anomalia, texto, await ctx.percepcion.foto(),
-                                                    dibujar_plano(gemelo, marcar=(x, y), titulo=f"{anomalia.id}: intruso"))
-            elif aviso == "posicion" and ultima:
-                texto = f"📍 El intruso está en {describir_ubicacion(gemelo, *ultima)}."
-                ctx.log(texto)
-                await ctx.notificador.enviar_texto(texto)
+                anomalia = await _avisar_inicio(ctx, clase, trayectoria[-1] if trayectoria else None, pose)
+            elif aviso == "posicion" and trayectoria:
+                lugar, coordenadas = mensajes.ubicacion(gemelo, *trayectoria[-1])
+                ctx.log(f"Intruso en {lugar} ({coordenadas}).", "persecucion")
+                await ctx.notificador.enviar_texto(mensajes.posicion_intruso(lugar, coordenadas))
             elif aviso == "perdido":
-                ctx.log("He perdido de vista al intruso: lo busco girando.")
+                ctx.log("He perdido de vista al intruso: lo busco girando.", "persecucion")
         await ctx.actualizar_gemelo("persiguiendo")
         if comando.estado == EstadoPersecucion.TERMINADA:
             break
@@ -71,18 +86,23 @@ async def perseguir(ctx):
     await robot.parar()
     motivo = protocolo.motivo_fin
     if anomalia:
-        resumen = f"Fin de la persecución: {MOTIVOS.get(motivo, motivo)}."
-        if ultima:
-            sala = gemelo.sala_de(*ultima)
-            recorrido = distancia(*primera, *ultima) if primera else 0.0
-            resumen += f" Última posición: {describir_ubicacion(gemelo, *ultima)}"
-            resumen += f", hacia {sala}." if sala else "."
-            metros = f"{recorrido / 100:.1f}".replace(".", ",")
-            resumen += f" Recorrido del intruso: {metros} m."
-        ctx.log(resumen)
-        await ctx.notificador.enviar_texto(f"🏁 {resumen}")
+        anomalia.trayectoria = [list(p) for p in trayectoria]
+        texto_motivo = MOTIVOS.get(motivo, motivo)
+        if trayectoria:
+            ultima = trayectoria[-1]
+            lugar, coordenadas = mensajes.ubicacion(gemelo, *ultima)
+            recorrido = sum(distancia(*a, *b) for a, b in zip(trayectoria, trayectoria[1:]))
+            texto = mensajes.fin_persecucion(texto_motivo, lugar, coordenadas, gemelo.sala_de(*ultima), recorrido)
+            plano = dibujar_plano(gemelo, trayectoria=trayectoria, titulo=f"{anomalia.id} · Huida del intruso",
+                                  subtitulo=f"Recorrido de {mensajes.metros(recorrido)} m · {texto_motivo}")
+            ctx.log(mensajes.plano(texto).replace("\n", " · "), "persecucion")
+            await ctx.notificador.enviar_imagen(plano, texto)
+        else:
+            texto = mensajes.fin_persecucion(texto_motivo)
+            ctx.log(mensajes.plano(texto), "persecucion")
+            await ctx.notificador.enviar_texto(texto)
     else:
-        ctx.log(f"Persecución cancelada: {MOTIVOS.get(motivo, motivo)}.")
+        ctx.log(f"Persecución cancelada: {MOTIVOS.get(motivo, motivo)}.", "tenue")
     gemelo.intruso = None
     await robot.luz("ronda")
     return motivo

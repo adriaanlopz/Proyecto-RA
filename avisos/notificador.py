@@ -1,4 +1,7 @@
-"""Interfaz de los avisos y elección del canal (Telegram si está configurado, consola si no)."""
+"""Interfaz de los avisos y elección del canal (Telegram si está configurado, consola si no).
+
+Los textos llegan en el HTML sencillo de Telegram (<b>, <i>); la consola los muestra en texto plano.
+"""
 import os
 
 from dotenv import load_dotenv
@@ -13,6 +16,14 @@ class Notificador:
     async def enviar_alerta(self, anomalia, texto, foto=None, plano=None):
         """Envía una anomalía con su foto, su plano y los botones «Atendida» y «Es normal»."""
         raise NotImplementedError
+
+    async def enviar_imagen(self, png, texto):
+        """Envía una imagen con un pie de texto (por ejemplo, el plano de la ronda)."""
+        await self.enviar_texto(texto)
+
+    async def enviar_documento(self, nombre, datos, texto):
+        """Envía un fichero (por ejemplo, el informe HTML de la ronda)."""
+        await self.enviar_texto(texto)
 
     async def leer_decisiones(self):
         """Lista de (id de anomalía, decisión, quién) recibidas desde la última llamada."""

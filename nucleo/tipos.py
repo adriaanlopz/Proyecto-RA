@@ -27,6 +27,8 @@ class MarcaVista:
     distancia: float
     rumbo: float
     giro: float = 0.0
+    giros: tuple = ()
+    """Todas las soluciones del giro: una marca plana vista de lejos tiene dos poses posibles (ambigüedad IPPE)."""
 
 
 @dataclass
