@@ -1,5 +1,5 @@
 {
-  "fuente": "http://192.168.43.2:8080/video",
+  "fuente": 0,
   "calibracion": "calibracion_camara.json",
   "lado_marca_cm": 15.0,
   "camara_a_centro_cm": 10.0,
