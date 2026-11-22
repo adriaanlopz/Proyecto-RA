@@ -23,6 +23,14 @@ CALIBRACION_IR = [
 (Sesión 04 y Lab 02), con la lectura mínima por debajo de la cual se considera que no hay obstáculo."""
 
 
+INTENTOS_BLUETOOTH = 5
+"""Cada petición sin respuesta tarda 3 s (DEFAULT_TIMEOUT del SDK): 5 intentos son unos 15 s sin conexión."""
+
+
+class ConexionPerdida(RuntimeError):
+    """El robot no responde por Bluetooth después de varios intentos."""
+
+
 def lectura_a_cm(lectura, a, b, umbral):
     if lectura < umbral:
         return math.inf
@@ -52,16 +60,21 @@ class RobotCreate3(Robot):
     async def _al_levantar(self, _robot):
         self.levantado = True
 
+    async def _pedir(self, peticion, que):
+        """Repite una petición al robot hasta que responde; si no responde nunca, lanza ConexionPerdida."""
+        for intento in range(INTENTOS_BLUETOOTH):
+            respuesta = await peticion()
+            if respuesta is not None:
+                return respuesta
+            await asyncio.sleep(0.05 * (intento + 1))
+        raise ConexionPerdida(f"El robot no responde por Bluetooth ({que}).")
+
     async def leer_pose(self):
-        pose = None
-        while pose is None:
-            pose = await self.sdk.get_position()
+        pose = await self._pedir(self.sdk.get_position, "posición")
         return Pose(pose.x, pose.y, pose.heading)
 
     async def leer_ir(self):
-        ir = None
-        while ir is None:
-            ir = await self.sdk.get_ir_proximity()
+        ir = await self._pedir(self.sdk.get_ir_proximity, "sensores IR")
         lecturas = ir.sensors
         return [lectura_a_cm(lecturas[i], a, b, u) for i, a, b, u in CALIBRACION_IR]
 

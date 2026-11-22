@@ -43,6 +43,7 @@ class Anomalia:
     foto: Optional[str] = None
     plano: Optional[str] = None
     trayectoria: list = field(default_factory=list)
+    recordatorios: int = 0
 
 
 @dataclass
