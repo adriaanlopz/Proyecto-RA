@@ -136,6 +136,20 @@ class NotificadorTelegram(Notificador):
         await self._api("sendPhoto", {"chat_id": self.chat_id, "caption": texto, "parse_mode": "HTML"},
                         {"photo": archivo})
 
+    async def enviar_seguimiento(self, imagen, texto):
+        mensaje = await self._api("sendPhoto", {"chat_id": self.chat_id, "caption": texto, "parse_mode": "HTML"},
+                                  {"photo": ("seguimiento.png", imagen, "image/png")})
+        return mensaje.get("message_id") if mensaje else None
+
+    async def actualizar_seguimiento(self, identificador, imagen, texto):
+        """Sustituye la foto y el pie del mensaje de seguimiento: el grupo ve un solo mensaje que se mueve."""
+        if identificador is None:
+            return
+        medio = {"type": "photo", "media": "attach://plano", "caption": texto, "parse_mode": "HTML"}
+        await self._api("editMessageMedia", {"chat_id": self.chat_id, "message_id": identificador,
+                                             "media": json.dumps(medio)},
+                        {"plano": ("seguimiento.png", imagen, "image/png")})
+
     async def enviar_documento(self, nombre, datos, texto):
         await self._api("sendDocument", {"chat_id": self.chat_id, "caption": texto, "parse_mode": "HTML"},
                         {"document": (nombre, datos, "text/html")})

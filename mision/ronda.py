@@ -37,6 +37,24 @@ async def procesar_decisiones(ctx):
             ctx.log(f"{id_anomalia} es normal ({quien}): la obra deja de vigilarse.", "ok")
         else:
             ctx.log(f"{id_anomalia} atendida por {quien}.", "ok")
+    await recordar_pendientes(ctx)
+
+
+async def recordar_pendientes(ctx):
+    """Si una alerta lleva más de RECORDATORIO_ALERTA_S sin respuesta, la repite una vez, con sirena."""
+    ahora = ctx.robot.ahora()
+    for anomalia in ctx.gemelo.anomalias:
+        if anomalia.estado != "pendiente" or anomalia.recordatorios or \
+                ahora - anomalia.instante < config.RECORDATORIO_ALERTA_S:
+            continue
+        anomalia.recordatorios += 1
+        minutos = int((ahora - anomalia.instante) // 60)
+        tipo = mensajes.TITULOS.get(anomalia.tipo, ("", anomalia.tipo))[1].capitalize()
+        texto = (f"🔴 <b>Sigue sin atender · {anomalia.id}</b> (hace {minutos} min)\n"
+                 f"{tipo}: {mensajes.e(anomalia.clase)}\n📍 {mensajes.e(anomalia.descripcion)}")
+        ctx.log(f"Recordatorio: {anomalia.id} sigue sin atender.", "aviso")
+        await ctx.robot.sonido("aviso")
+        await ctx.notificador.enviar_alerta(anomalia, texto)
 
 
 async def _confirmar(ctx, avistamiento, intentos=3):

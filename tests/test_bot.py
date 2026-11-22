@@ -112,6 +112,19 @@ class MandoADistancia(unittest.TestCase):
         self.assertTrue(self.mision.mando.ronda_pedida)
 
 
+class Recordatorios(unittest.TestCase):
+    def test_repite_una_vez_las_alertas_sin_respuesta(self):
+        from mision.ronda import recordar_pendientes
+        notificador = NotificadorDePrueba()
+        ctx, _ = contexto_simulado(Path(tempfile.mkdtemp()), notificador=notificador, silencioso=True)
+        antigua = ctx.gemelo.nueva_anomalia("desaparecido", "jarrón", 0, 150, "Sala 1", 0.0)
+        ctx.gemelo.nueva_anomalia("nuevo", "mochila", 300, 0, "Sala 2", 190.0)
+        ctx.robot.reloj = 200.0
+        asyncio.run(recordar_pendientes(ctx))
+        asyncio.run(recordar_pendientes(ctx))
+        self.assertEqual([e for e in notificador.enviados if e[0] == "alerta"], [("alerta", antigua.id)])
+
+
 class OrdenesEnElRobot(unittest.TestCase):
     def test_el_piloto_obedece_la_orden_de_volver(self):
         robot = RobotSimulado(escenario.crear_mundo())

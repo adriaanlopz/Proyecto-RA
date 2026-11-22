@@ -75,7 +75,7 @@ def ejecutar_real(args):
     from mapa.slam import SlamTopologico
     from mision.contexto import Contexto
     from mision.mision import Mision
-    from robot.create3 import RobotCreate3, conectar
+    from robot.create3 import ConexionPerdida, RobotCreate3, conectar
     from vision.percepcion import PercepcionCamara
 
     gemelo = Gemelo.cargar(config.DATOS) if args.solo_rondas else Gemelo.desde_museo(config.FICHERO_MUSEO)
@@ -97,8 +97,14 @@ def ejecutar_real(args):
     async def al_conectar(_robot):
         try:
             await mision.ejecutar()
+        except ConexionPerdida as error:
+            print(f"\n{error} La misión se detiene.")
+            await ctx.notificador.enviar_texto("🔌 <b>He perdido la conexión con el robot.</b> La misión se ha detenido.")
         finally:
-            await robot.parar()
+            try:
+                await robot.parar()
+            except Exception:
+                pass
             percepcion.cerrar()
             print("Misión terminada. Pulse Ctrl+C para desconectar.")
 

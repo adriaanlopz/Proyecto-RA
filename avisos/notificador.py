@@ -25,6 +25,14 @@ class Notificador:
         """Envía un fichero (por ejemplo, el informe HTML de la ronda)."""
         await self.enviar_texto(texto)
 
+    async def enviar_seguimiento(self, imagen, texto):
+        """Mensaje con imagen que se irá actualizando (seguimiento del intruso). Devuelve su identificador."""
+        await self.enviar_imagen(imagen, texto)
+        return None
+
+    async def actualizar_seguimiento(self, identificador, imagen, texto):
+        """Cambia la imagen y el texto del mensaje de seguimiento (si el canal no puede, no hace nada)."""
+
     async def leer_decisiones(self):
         """Lista de (id de anomalía, decisión, quién) recibidas desde la última llamada."""
         return []

@@ -25,6 +25,13 @@ def _elegir(candidatos):
     return min(candidatos, key=lambda c: c[0].distancia) if candidatos else None
 
 
+def _plano_seguimiento(gemelo, anomalia, trayectoria, subtitulo):
+    """Plano con el camino del intruso hasta ahora y una diana en su última posición."""
+    ultima = trayectoria[-1] if trayectoria else None
+    return dibujar_plano(gemelo, trayectoria=trayectoria or None, marcar=ultima,
+                         titulo=f"{anomalia.id if anomalia else 'Intruso'} · Persecución", subtitulo=subtitulo)
+
+
 async def _avisar_inicio(ctx, clase, punto, pose):
     gemelo = ctx.gemelo
     x, y = punto or (pose.x, pose.y)
@@ -45,7 +52,7 @@ async def perseguir(ctx):
     """Bucle de persecución. Devuelve el motivo de fin («descartado», «tiempo», «perdido» o «zona»)."""
     robot, gemelo = ctx.robot, ctx.gemelo
     protocolo = ProtocoloPersecucion(Parametros.desde_config(config), robot.ahora())
-    anomalia, clase, trayectoria = None, "intruso", []
+    anomalia, clase, trayectoria, seguimiento = None, "intruso", [], None
     robot.limpiar_eventos()
     await robot.luz("persecucion", parpadeo=True)
     ctx.log("Algo se mueve: confirmando si es un intruso.", "persecucion")
@@ -73,10 +80,17 @@ async def perseguir(ctx):
         for aviso in comando.avisos:
             if aviso == "inicio":
                 anomalia = await _avisar_inicio(ctx, clase, trayectoria[-1] if trayectoria else None, pose)
+                seguimiento = await ctx.notificador.enviar_seguimiento(
+                    _plano_seguimiento(gemelo, anomalia, trayectoria, "Seguimiento en directo"),
+                    f"📡 <b>{anomalia.id} · Seguimiento en directo</b>: este mensaje se actualiza cada "
+                    f"{config.INTERVALO_AVISO_POSICION_S:.0f} s.")
             elif aviso == "posicion" and trayectoria:
                 lugar, coordenadas = mensajes.ubicacion(gemelo, *trayectoria[-1])
                 ctx.log(f"Intruso en {lugar} ({coordenadas}).", "persecucion")
-                await ctx.notificador.enviar_texto(mensajes.posicion_intruso(lugar, coordenadas))
+                texto = (f"📡 <b>{anomalia.id if anomalia else ''} · Seguimiento en directo</b>\n"
+                         + mensajes.posicion_intruso(lugar, coordenadas))
+                plano = _plano_seguimiento(gemelo, anomalia, trayectoria, f"{lugar} · {coordenadas}")
+                await ctx.notificador.actualizar_seguimiento(seguimiento, plano, texto)
             elif aviso == "perdido":
                 ctx.log("He perdido de vista al intruso: lo busco girando.", "persecucion")
         await ctx.actualizar_gemelo("persiguiendo")
@@ -100,7 +114,10 @@ async def perseguir(ctx):
             plano = dibujar_plano(gemelo, trayectoria=trayectoria, titulo=f"{anomalia.id} · Huida del intruso",
                                   subtitulo=f"Recorrido de {mensajes.metros(recorrido)} m · {texto_motivo}")
             ctx.log(mensajes.plano(texto).replace("\n", " · "), "persecucion")
-            await ctx.notificador.enviar_imagen(plano, texto)
+            if seguimiento is not None:
+                await ctx.notificador.actualizar_seguimiento(seguimiento, plano, texto)
+            else:
+                await ctx.notificador.enviar_imagen(plano, texto)
         else:
             texto = mensajes.fin_persecucion(texto_motivo)
             ctx.log(mensajes.plano(texto), "persecucion")

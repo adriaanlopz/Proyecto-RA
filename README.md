@@ -47,6 +47,8 @@ El bot avisa (alertas con foto, plano y botones «Atendida» / «Es normal», pe
 | `/base` · 🏠 Base | Deja lo que esté haciendo y vuelve a la base |
 | `/ayuda` | Lista de comandos y botonera fija |
 
+Durante una persecución, el grupo recibe **un solo mensaje que se va actualizando** con el plano del camino del intruso. Si una alerta lleva más de 2 minutos sin respuesta, el bot la **repite una vez** y el robot suena.
+
 Solo atiende al chat configurado. Las órdenes que mueven el robot se pueden limitar con `TELEGRAM_AUTORIZADOS` en `.env` (ids o @usuarios separados por comas).
 
 **Ponerlo en marcha (10 minutos):**
@@ -69,7 +71,7 @@ En el grupo llegan las alertas del museo simulado; si se pulsa «Es normal» en 
 python -m unittest discover -s tests -t .
 ```
 
-40 pruebas: geometría, zona vigilada, bot y mando a distancia, grafo y Dijkstra, cierre de bucle, vigilancia, cámara, persecución, piloto, Telegram, mensajes, plano, fotos, informe, servidor del visor y la misión completa simulada.
+49 pruebas: geometría, zona vigilada, bot, mando a distancia, adaptador del Create 3 con un SDK simulado, grafo y Dijkstra, cierre de bucle, vigilancia, cámara, persecución, piloto, Telegram, mensajes, plano, fotos, informe, servidor del visor y la misión completa simulada.
 
 ## Con el Create 3
 
