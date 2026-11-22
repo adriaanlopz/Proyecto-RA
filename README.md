@@ -2,6 +2,10 @@
 
 Robot vigilante de museo sobre el iRobot Create 3, con un portátil a bordo que hace de cerebro y de cámara. En un entorno cerrado con marcas ArUco, el robot recorre las salas sin mapa previo y construye él solo un mapa topológico mediante **SLAM**. El mapa se guarda como un **gemelo digital** del museo (salas, obras y posición del robot) que se ve en 3D desde el navegador. En cada ronda compara lo que ve con el gemelo: si aparece un objeto nuevo o falta una obra, saca una foto y la envía por Telegram con **su ubicación** en el plano. Si detecta un intruso en movimiento, activa un **protocolo de persecución** con límites de velocidad, distancia y tiempo, y después vuelve a la ronda o a la base.
 
+## Entorno de Python
+
+El proyecto tiene su propio entorno (`.venv`, no se sube) con YOLO, el SDK del robot y lo demás. En el portátil de el operador ya está creado; para usarlo, se antepone `.venv\Scripts\python` a los comandos, por ejemplo `.venv\Scripts\python main.py --simulado`. En otro ordenador: `python -m venv .venv` y `.venv\Scripts\python -m pip install -r requirements.txt`.
+
 ## Probarlo sin robot (simulador)
 
 ```bash
