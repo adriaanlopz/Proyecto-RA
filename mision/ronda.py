@@ -159,7 +159,7 @@ class Ronda:
         await ctx.notificador.enviar_documento(ruta.name, datos, f"📄 Informe de la ronda {self.numero}")
 
     async def ejecutar(self):
-        """Hace la ronda. Devuelve «bateria» si hay que volver a cargar, «ok» si termina."""
+        """Hace la ronda. Devuelve «ok» si termina, «bateria» si hay que cargar o «base» si se lo han ordenado."""
         ctx = self.ctx
         inicio_reloj, inicio_robot = time.time(), ctx.robot.ahora()
         correcciones_previas = len(ctx.localizador.correcciones)
@@ -172,12 +172,17 @@ class Ronda:
         orden = [ctx.nodo_actual] + ctx.grafo.recorrido_ronda(ctx.nodo_actual)
         for destino in [n for n in orden if n != "BASE"]:
             await procesar_decisiones(ctx)
+            if ctx.robot.orden == "base":
+                ctx.log("Orden de volver a la base: interrumpo la ronda.", "aviso")
+                await self._cerrar(inicio_reloj, inicio_robot, correcciones_previas)
+                return "base"
             if await ctx.robot.bateria() < config.BATERIA_MINIMA_PCT:
                 ctx.log("Batería baja: interrumpo la ronda y vuelvo a la base.", "aviso")
                 await self._cerrar(inicio_reloj, inicio_robot, correcciones_previas)
                 return "bateria"
             if not await ir_a_nodo(ctx, destino):
-                ctx.log(f"No he podido llegar a {destino}.", "aviso")
+                if ctx.robot.orden != "base":
+                    ctx.log(f"No he podido llegar a {destino}.", "aviso")
                 continue
             self.resumen["nodos"] += 1
             pose = await ctx.pose()

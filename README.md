@@ -31,20 +31,52 @@ Qué pasa en la demo simulada:
 | Ronda 2 | Ya no avisa de la mochila; sigue avisando de la escultura que falta |
 | Final | Vuelve a la base y se acopla |
 
+## Bot de Telegram
+
+El bot avisa (alertas con foto, plano y botones «Atendida» / «Es normal», persecución e informe de cada ronda) y también **obedece**: se controla el robot desde el grupo del equipo.
+
+| Comando o botón | Qué hace |
+|---|---|
+| `/estado` · 📊 Estado | Qué está haciendo, en qué sala y nodo está, batería y alertas pendientes |
+| `/foto` · 📷 Foto | Foto de lo que ve en ese momento |
+| `/plano` · 🗺️ Plano | Plano con el robot, el recorrido de la ronda y las alertas pendientes |
+| `/alertas` · 🚨 Alertas | Las alertas pendientes, otra vez con sus botones |
+| `/informe` · 📄 Informe | El informe HTML de la última ronda |
+| `/ronda` · ▶️ Ronda | Empieza una ronda (con `--servicio`, el robot espera en la base) |
+| `/parar` · ⛔ Parar | Se para donde está; `/seguir` (⏯️) continúa |
+| `/base` · 🏠 Base | Deja lo que esté haciendo y vuelve a la base |
+| `/ayuda` | Lista de comandos y botonera fija |
+
+Solo atiende al chat configurado. Las órdenes que mueven el robot se pueden limitar con `TELEGRAM_AUTORIZADOS` en `.env` (ids o @usuarios separados por comas).
+
+**Ponerlo en marcha (10 minutos):**
+
+1. En Telegram, @BotFather → `/newbot` → nombre y usuario acabado en `bot`. Da un token.
+2. Crear un grupo con el equipo y añadir el bot.
+3. Copiar `.env.example` a `.env` y pegar el token en `TELEGRAM_TOKEN`.
+4. Escribir algo en el grupo y ejecutar `python -m laboratorio.p08_telegram`: da el `TELEGRAM_CHAT_ID`.
+5. Probarlo sin robot, con el museo simulado a velocidad real (x3) y el visor:
+
+```bash
+python main.py --simulado --tiempo-real --velocidad 3 --visor
+```
+
+En el grupo llegan las alertas del museo simulado; si se pulsa «Es normal» en la mochila, en la ronda siguiente ya no avisa. Mientras tanto se pueden probar todos los comandos.
+
 ## Pruebas
 
 ```bash
 python -m unittest discover -s tests -t .
 ```
 
-33 pruebas: geometría, zona vigilada, grafo y Dijkstra, cierre de bucle, vigilancia, cámara, persecución, piloto, Telegram, mensajes, plano, fotos, informe, servidor del visor y la misión completa simulada.
+40 pruebas: geometría, zona vigilada, bot y mando a distancia, grafo y Dijkstra, cierre de bucle, vigilancia, cámara, persecución, piloto, Telegram, mensajes, plano, fotos, informe, servidor del visor y la misión completa simulada.
 
 ## Con el Create 3
 
 1. **Entorno:** describir las salas y paredes en `museo.json` (cm, origen en la base, eje x hacia donde mira el robot al salir). Las salas son la **zona vigilada**: no hacen falta paredes de verdad. Todo lo que la cámara vea fuera de ellas se ignora (compañeros mirando la demo, mochilas del resto de la clase), igual que las marcas que no son nuestras (`MARCAS_PROPIAS`, ids 0 a 9). Si el aula tiene muchos objetos de una clase que no interesa vigilar, se añade a `CLASES_IGNORADAS` en `config.py`.
 2. **Marcas:** imprimir `vision/imprimir/marcas_aruco_A4.pdf`. La **marca 0 va detrás de la base**: ancla el mapa. El resto, en las paredes, de forma que cada una se vea desde otra (a menos de 3 m).
 3. **Cámara:** calibrar la webcam con el portátil ya montado (`python vision/calibrar_camara.py`) y medir su altura en `config.py` (`CAMARA_ALTURA_CM`).
-4. **Telegram:** crear un bot con @BotFather, copiar `.env.example` a `.env` y poner `TELEGRAM_TOKEN` y `TELEGRAM_CHAT_ID`. Sin `.env`, los avisos salen por consola.
+4. **Telegram:** ver la sección «Bot de Telegram». Sin `.env`, los avisos salen por consola.
 5. **Ejecutar** con el robot en la base:
 
 ```bash
@@ -67,7 +99,7 @@ python main.py --solo-rondas --rondas 3  # con el mapa ya guardado
 | `vigilancia/` | Objetos nuevos y desaparecidos, y su ubicación en el plano |
 | `persecucion/` | Protocolo de persecución (máquina de estados) y su ejecución |
 | `avisos/` | Telegram con botones, consola, textos de los avisos, plano en PNG e informe HTML de cada ronda |
-| `mision/` | Exploración, rondas y máquina de estados de la misión |
+| `mision/` | Exploración, rondas, máquina de estados de la misión y mando a distancia por Telegram |
 | `simulador/` | Museo, robot y cámara simulados, y métricas de error |
 | `tests/` | Pruebas automáticas |
 | `laboratorio/` | Pruebas con el robot real y guía por sesiones |

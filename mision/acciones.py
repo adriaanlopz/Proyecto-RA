@@ -21,6 +21,9 @@ async def barrido(ctx, al_observar=None, pasos=None):
     pasos = pasos or config.PASOS_BARRIDO
     vistas = []
     for _ in range(pasos):
+        await ctx.robot.esperar_si_pausado()
+        if ctx.robot.orden == "base":
+            break
         observacion = await observar_quieto(ctx)
         pose = await ctx.pose()
         vistas.append((pose, observacion))
@@ -75,6 +78,8 @@ async def ir_a_nodo(ctx, destino, relocalizar_al_llegar=True):
         if distancia(pose.x, pose.y, nodo_origen.x, nodo_origen.y) > 3 * config.TOLERANCIA_LLEGADA_CM:
             origen = grafo.mas_cercano(pose.x, pose.y).nombre
             resultado = await ir_a_punto(ctx, grafo.nodos[origen].x, grafo.nodos[origen].y)
+            if resultado == piloto.CANCELADO:
+                return False
             if resultado != piloto.OK:
                 ctx.log(f"No puedo volver a {origen} ({resultado}).", "aviso")
                 return False
@@ -87,6 +92,8 @@ async def ir_a_nodo(ctx, destino, relocalizar_al_llegar=True):
         for siguiente in camino[1:]:
             nodo = grafo.nodos[siguiente]
             resultado = await ir_a_punto(ctx, nodo.x, nodo.y)
+            if resultado == piloto.CANCELADO:
+                return False
             if resultado == piloto.LEVANTADO:
                 await ctx.notificador.enviar_texto("⚠️ <b>Me han levantado del suelo.</b> Al dejarme, me relocalizo.")
                 ctx.log("El robot ha sido levantado.", "alerta")

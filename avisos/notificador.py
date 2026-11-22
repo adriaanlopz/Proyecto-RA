@@ -29,6 +29,20 @@ class Notificador:
         """Lista de (id de anomalía, decisión, quién) recibidas desde la última llamada."""
         return []
 
+    async def leer_comandos(self):
+        """Lista de comandos recibidos ({comando, quien, usuario}). Solo el bot de Telegram los recibe."""
+        return []
+
+    async def enviar_menu(self, texto):
+        """Mensaje con la botonera de comandos (en la consola, un texto normal)."""
+        await self.enviar_texto(texto)
+
+    async def configurar(self):
+        """Preparación del canal al empezar la misión (registrar los comandos en Telegram)."""
+
+    def puede_ordenar(self, usuario):
+        return True
+
 
 def crear_notificador(carpeta_datos, respuestas_automaticas=None):
     """Telegram si hay TELEGRAM_TOKEN y TELEGRAM_CHAT_ID en .env; si no, avisos por consola."""
@@ -36,6 +50,6 @@ def crear_notificador(carpeta_datos, respuestas_automaticas=None):
     token, chat = os.getenv("TELEGRAM_TOKEN"), os.getenv("TELEGRAM_CHAT_ID")
     if token and chat:
         from avisos.telegram import NotificadorTelegram
-        return NotificadorTelegram(token, chat)
+        return NotificadorTelegram(token, chat, os.getenv("TELEGRAM_AUTORIZADOS", "").split(","))
     from avisos.consola import NotificadorConsola
     return NotificadorConsola(carpeta_datos, respuestas_automaticas)

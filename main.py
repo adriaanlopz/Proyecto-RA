@@ -5,6 +5,9 @@ Ejemplos:
     python main.py --simulado --visor         Lo mismo, con el gemelo 3D en http://localhost:8000
     python main.py                            Con el Create 3: mapeo y 1 ronda
     python main.py --solo-rondas --rondas 3   Con el Create 3 y el mapa ya guardado: 3 rondas
+    python main.py --simulado --tiempo-real --velocidad 3 --visor
+                                              Simulación a velocidad real (x3) con el bot de Telegram
+    python main.py --servicio                 Con el Create 3: al terminar, espera en la base a /ronda
 """
 import argparse
 import asyncio
@@ -20,6 +23,9 @@ def argumentos():
     p.add_argument("--solo-rondas", action="store_true", help="no mapea: usa el gemelo guardado en datos/")
     p.add_argument("--visor", action="store_true", help="sirve el gemelo 3D en http://localhost:8000")
     p.add_argument("--camara", default=None, help="índice de la webcam o dirección de la cámara IP")
+    p.add_argument("--tiempo-real", action="store_true", help="simulación al ritmo del reloj, con Telegram si hay .env")
+    p.add_argument("--velocidad", type=float, default=1.0, help="multiplica la velocidad de la simulación en tiempo real")
+    p.add_argument("--servicio", action="store_true", help="al terminar, espera en la base órdenes por Telegram")
     return p.parse_args()
 
 
@@ -38,8 +44,21 @@ def arrancar_visor():
 def ejecutar_simulado(args):
     from mision.mision import Mision, contexto_simulado
     from simulador.evaluacion import error_del_mapa
-    ctx, mundo = contexto_simulado(config.DATOS, respuestas_automaticas={"nuevo": "normal"})
-    resumenes = asyncio.run(Mision(ctx, rondas=2 if args.rondas is None else args.rondas).ejecutar())
+    automaticas = {"nuevo": "normal"}
+    notificador = None
+    if args.tiempo_real:
+        from avisos.notificador import crear_notificador
+        notificador = crear_notificador(config.DATOS, automaticas)
+        print(f"Simulación en tiempo real (x{args.velocidad:g}) con avisos por "
+              f"{'Telegram' if type(notificador).__name__ == 'NotificadorTelegram' else 'consola'}.")
+    ctx, mundo = contexto_simulado(config.DATOS, automaticas, notificador=notificador, tiempo_real=args.tiempo_real,
+                                   velocidad=args.velocidad)
+    mision = Mision(ctx, rondas=2 if args.rondas is None else args.rondas, servicio=args.servicio)
+    try:
+        resumenes = asyncio.run(mision.ejecutar())
+    except KeyboardInterrupt:
+        print("\nSimulación detenida.")
+        return
     print("\nResumen de las rondas:")
     for r in resumenes:
         print(f"  Ronda {r['ronda']}: {r['nodos']} nodos, {r['nuevos']} nuevos, {r['desaparecidos']} desaparecidas, "
@@ -69,7 +88,8 @@ def ejecutar_real(args):
     sdk = conectar()
     robot = RobotCreate3(sdk)
     ctx = Contexto(robot, percepcion, gemelo, slam, crear_notificador(config.DATOS), config.DATOS)
-    mision = Mision(ctx, rondas=1 if args.rondas is None else args.rondas, mapear=not args.solo_rondas)
+    mision = Mision(ctx, rondas=1 if args.rondas is None else args.rondas, mapear=not args.solo_rondas,
+                    servicio=args.servicio)
 
     from irobot_edu_sdk.robots import event
 

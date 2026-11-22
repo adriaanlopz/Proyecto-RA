@@ -1,7 +1,10 @@
 """Create 3 simulado: cinemática diferencial, odometría con deriva, IR por trazado de rayos, choques y batería.
 
-El tiempo es simulado: esperar() avanza el reloj sin dormir, así que una misión completa tarda segundos.
+El tiempo es simulado: esperar() avanza el reloj sin dormir, así que una misión completa tarda segundos. Con
+tiempo_real, además duerme lo que avanza el reloj (dividido por la velocidad), para poder usar el bot de Telegram
+mientras el robot simulado hace la ronda.
 """
+import asyncio
 import math
 import random
 
@@ -16,8 +19,10 @@ PASO_S = 0.05
 
 class RobotSimulado(Robot):
     def __init__(self, mundo, pose_inicial=(0.0, 0.0, 0.0), deriva_distancia=0.015, deriva_giro=0.006,
-                 descarga_pct_s=0.02, semilla=1):
+                 descarga_pct_s=0.02, semilla=1, tiempo_real=False, velocidad=1.0):
         super().__init__()
+        self.tiempo_real = tiempo_real
+        self.velocidad = max(0.1, velocidad)
         self.mundo = mundo
         self.real = Pose(*pose_inicial)
         self.odo = Pose(*pose_inicial)
@@ -91,6 +96,8 @@ class RobotSimulado(Robot):
 
     async def esperar(self, segundos):
         self._integrar(segundos)
+        if self.tiempo_real:
+            await asyncio.sleep(segundos / self.velocidad)
 
     def ahora(self):
         return self.reloj

@@ -16,6 +16,7 @@ MOTIVOS = {
     "tiempo": f"se ha agotado el tiempo máximo ({config.TIEMPO_MAX_PERSECUCION_S:.0f} s)",
     "perdido": "le he perdido la pista",
     "zona": "ha salido de la zona vigilada",
+    "orden": "detenida por una orden desde Telegram",
 }
 
 
@@ -80,6 +81,9 @@ async def perseguir(ctx):
                 ctx.log("He perdido de vista al intruso: lo busco girando.", "persecucion")
         await ctx.actualizar_gemelo("persiguiendo")
         if comando.estado == EstadoPersecucion.TERMINADA:
+            break
+        if robot.orden in ("pausa", "base"):
+            protocolo.estado, protocolo.motivo_fin = EstadoPersecucion.TERMINADA, "orden"
             break
         await robot.esperar(config.PERIODO_CONTROL_S)
 

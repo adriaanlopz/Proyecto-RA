@@ -24,6 +24,8 @@ class Robot(ABC):
     def __init__(self):
         self.choque = False
         self.levantado = False
+        self.orden = None
+        """Orden de una persona (por Telegram): None, «pausa» (parar y esperar) o «base» (volver a la base)."""
 
     @abstractmethod
     async def leer_pose(self):
@@ -75,6 +77,13 @@ class Robot(ABC):
     @abstractmethod
     async def sonido(self, tipo):
         """Reproduce un sonido: «ok», «aviso» o «alarma»."""
+
+    async def esperar_si_pausado(self):
+        """Si hay una orden de pausa, para el robot y espera a que se quite."""
+        if self.orden == "pausa":
+            await self.parar()
+            while self.orden == "pausa":
+                await self.esperar(0.3)
 
     def limpiar_eventos(self):
         self.choque = False
