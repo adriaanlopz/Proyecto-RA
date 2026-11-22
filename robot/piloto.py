@@ -10,7 +10,7 @@ import config
 from nucleo.geometria import distancia, normalizar_angulo, rumbo_hacia
 from robot.base import ANGULOS_IR
 
-OK, BLOQUEADO, CHOQUE, LEVANTADO, TIEMPO = "ok", "bloqueado", "choque", "levantado", "tiempo"
+OK, BLOQUEADO, CHOQUE, LEVANTADO, TIEMPO, CANCELADO = "ok", "bloqueado", "choque", "levantado", "tiempo", "cancelado"
 
 
 def _limitar(valor, maximo):
@@ -44,7 +44,10 @@ def ley_de_control(pose, x, y, distancias_ir, v_max):
 
 
 async def ir_a(robot, localizador, x, y, v_max=None, tolerancia=None, tiempo_max=None):
-    """Lleva el robot hasta (x, y) en el mapa. Devuelve OK, BLOQUEADO, CHOQUE, LEVANTADO o TIEMPO."""
+    """Lleva el robot hasta (x, y) en el mapa. Devuelve OK, BLOQUEADO, CHOQUE, LEVANTADO, TIEMPO o CANCELADO.
+
+    Respeta las órdenes de las personas: con «pausa» se para y espera; con «base» abandona el tramo.
+    """
     v_max = v_max or config.VELOCIDAD_RONDA_CM_S
     tolerancia = tolerancia or config.TOLERANCIA_LLEGADA_CM
     tiempo_max = tiempo_max or config.TIEMPO_MAX_TRAMO_S
@@ -52,6 +55,14 @@ async def ir_a(robot, localizador, x, y, v_max=None, tolerancia=None, tiempo_max
     parado_desde = None
     robot.limpiar_eventos()
     while True:
+        if robot.orden == "base":
+            await robot.parar()
+            return CANCELADO
+        if robot.orden == "pausa":
+            pausa = robot.ahora()
+            await robot.esperar_si_pausado()
+            inicio += robot.ahora() - pausa
+            continue
         pose = localizador.a_mapa(await robot.leer_pose())
         if distancia(pose.x, pose.y, x, y) <= tolerancia:
             await robot.parar()
