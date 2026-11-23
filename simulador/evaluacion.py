@@ -12,9 +12,8 @@ def error_del_mapa(gemelo, mundo):
             marcas[nodo.nombre] = distancia(nodo.marca_x, nodo.marca_y, real.x, real.y)
     obras = {}
     for obra in gemelo.obras:
-        candidatos = [o for o in mundo.objetos if o.clase == obra.clase]
-        if candidatos:
-            obras[obra.nombre] = min(distancia(obra.x, obra.y, o.x, o.y) for o in candidatos)
+        if mundo.objetos:
+            obras[obra.nombre] = min(distancia(obra.x, obra.y, o.x, o.y) for o in mundo.objetos)
     return {"marcas": marcas, "obras": obras,
             "marca_media": sum(marcas.values()) / len(marcas) if marcas else None,
             "marca_maxima": max(marcas.values()) if marcas else None,

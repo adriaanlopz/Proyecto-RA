@@ -17,7 +17,7 @@ después sirve para el apartado de resultados del informe.
 | Instalar las librerías | `pip install -r requirements.txt` (incluye YOLO; la primera vez descarga un modelo de unos 6 MB) |
 | Imprimir las marcas | `vision/imprimir/marcas_aruco_A4.pdf` en papel mate, a tamaño real (15 cm). La **marca 0** va detrás de la base |
 | Imprimir el tablero de calibración | `vision/imprimir/tablero_calibracion_A4.pdf`, pegado a un cartón plano |
-| Elegir las «obras» | Objetos que YOLO reconoce: jarrón, planta, peluche, silla, botella o reloj. Más una mochila para la prueba del objeto nuevo |
+| Elegir las «obras» | Objetos apoyados en el suelo, de 10 a 60 cm de ancho y de un **color que no se parezca al del suelo**. No hace falta que tengan nombre: el robot vigila lo que sobresale del suelo. Más una mochila para la prueba del objeto nuevo |
 | Crear el bot de Telegram | Con @BotFather. Copiar `.env.example` a `.env`, poner el token y ejecutar la P08 para sacar el chat_id |
 | Llevar | Cinta métrica, cinta adhesiva, bridas, antideslizante para el portátil y cargador del portátil |
 
@@ -38,7 +38,8 @@ después sirve para el apartado de resultados del informe.
 | **Altura de la cámara** | Medir del suelo al centro de la webcam con el portátil montado | | Poner el valor en `config.py` (`CAMARA_ALTURA_CM`) |
 | **Calibración** | `python vision/calibrar_camara.py 0`. Al menos 10 fotos del tablero en posiciones distintas y C para calcular | Error de reproyección menor de 1 px | Fotos más nítidas, con buena luz y el tablero en todas las zonas de la imagen |
 | **P04 marcas** | `python -m field_tests.p04_camara`. Marca a 50, 100, 200 y 300 cm medidos con cinta | Error de menos del 3 %; anotar la distancia máxima a la que la sigue viendo | Si se pierde antes de 3 m, bajar `ALCANCE_MARCAS_CM` y acercar las marcas |
-| **P04 objetos** | Cada «obra» y la mochila, en el suelo a 100, 150 y 200 cm | YOLO la reconoce y la distancia falla menos de 20 cm | Si siempre mide de más o de menos, ajustar `CAMARA_INCLINACION_GRADOS`; si YOLO no la reconoce, cambiar de objeto |
+| **P04 objetos** | Portátil montado en el robot: `python -m field_tests.p04_camara --altura <la medida>`. Al arrancar, suelo libre delante. Cada obra a 100, 150 y 200 cm | Sale recuadrada como «objeto»; la distancia falla menos de 20 cm y el ancho menos de 5 cm | Pulsar M para ver el suelo detectado (verde): si la obra se pinta de verde, se parece al suelo y hay que cambiarla. Si siempre mide de más o de menos, ajustar `CAMARA_INCLINACION_GRADOS` |
+| **P04 mini ronda** | Con las obras colocadas, pulsar R. Después poner la mochila, quitar una obra y cruzar por delante | Avisa de NUEVO, FALTA y PERSECUCIÓN, cada uno con su foto en `datos/capturas` | Si avisa de cosas que no están, pulsar F para que aprenda otra vez el suelo, con buena luz |
 | **P05 relocalización** | Robot quieto delante de una marca de posición conocida. Medir con cinta dónde están la marca y el robot | La pose calculada falla menos de 5 cm y 3° | Repetir la calibración de la cámara |
 
 Ejemplo de la P05: `python -m field_tests.p05_relocalizacion --marca 1 --x 120 --y 200 --theta -90`. Las
@@ -80,7 +81,8 @@ Copiar esta tabla en un documento compartido y rellenarla en cada sesión: es la
 | P03 odometría | Error en 1 m · en una vuelta | < 3 cm · < 5° | | |
 | P07 base | Acoplamientos con el portátil encima | 3 de 3 | | |
 | P04 marcas | Error a 100 / 200 cm · alcance máximo | < 3 % · ≥ 3 m | | |
-| P04 objetos | Error de distancia de cada obra a 150 cm | < 20 cm | | |
+| P04 objetos | Error de distancia y de ancho de cada obra a 150 cm | < 20 cm · < 5 cm | | |
+| P04 mini ronda | Nuevos, faltas e intrusos detectados · falsas alarmas | Todos · 0 | | |
 | P05 relocalización | Error de posición · de rumbo | < 5 cm · < 3° | | |
 | P06 piloto | Error de llegada · con obstáculo | < 8 cm · sin choque | | |
 | P08 Telegram | Tiempo hasta que llega el aviso | < 10 s | | |

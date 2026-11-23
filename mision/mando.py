@@ -90,7 +90,7 @@ class Mando:
             await self.ctx.notificador.enviar_texto("✅ No hay alertas pendientes: todo en su sitio.")
             return
         for a in pendientes[-5:]:
-            texto = (f"{ICONOS.get(a.tipo, '⚠️')} <b>{a.id} · {NOMBRES.get(a.tipo, a.tipo)}: {mensajes.e(a.clase)}</b>\n"
+            texto = (f"{ICONOS.get(a.tipo, '⚠️')} <b>{a.id} · {NOMBRES.get(a.tipo, a.tipo)}: {mensajes.e(a.que or a.clase)}</b>\n"
                      f"📍 {mensajes.e(a.descripcion)}\n🕒 Ronda {a.ronda}")
             await self.ctx.notificador.enviar_alerta(a, texto)
 

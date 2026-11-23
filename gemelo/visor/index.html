@@ -232,7 +232,7 @@ function dibujarMapa(g) {
 }
 
 // ---------- Obras y alertas ----------
-function figura(clase, color) {
+function figura(clase, color, ancho, alto) {
   const g = new THREE.Group(); const m = material(color);
   if (clase === "jarrón") {
     const perfil = [[0, 0], [9, 0], [12, 8], [10, 18], [5, 24], [6, 30]].map(([x, y]) => new THREE.Vector2(x, y));
@@ -251,7 +251,8 @@ function figura(clase, color) {
   } else if (clase === "mochila") {
     const b = new THREE.Mesh(new THREE.BoxGeometry(24, 14, 34), material(0xea580c)); b.position.z = 17; g.add(b);
   } else {
-    const b = new THREE.Mesh(new THREE.BoxGeometry(20, 20, 24), m); b.position.z = 12; g.add(b);
+    const w = ancho || 20, h = alto || 24;
+    const b = new THREE.Mesh(new THREE.BoxGeometry(w, Math.min(w, 40), h), m); b.position.z = h / 2; g.add(b);
   }
   g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
   return g;
@@ -269,16 +270,16 @@ function dibujarObrasYAlertas(g) {
     const falta = faltan.some(a => Math.hypot(a.x - o.x, a.y - o.y) < 5);
     const pedestal = malla(new THREE.BoxGeometry(32, 32, 26), material(0xe2e8f0, { roughness: .35 }), o.x, o.y, 13);
     grupos.obras.add(pedestal);
-    if (!falta) { const f = figura(o.clase, 0x22c55e); f.position.set(o.x, o.y, 26); grupos.obras.add(f); }
+    if (!falta) { const f = figura(o.clase, 0x22c55e, o.ancho, o.alto); f.position.set(o.x, o.y, 26); grupos.obras.add(f); }
     grupos.obras.add(etiqueta(falta ? "Falta: " + o.nombre : o.nombre, falta ? "roja" : "obra", o.x, o.y, 78));
     if (falta) grupos.alertas.add(anillo(o.x, o.y, 0xef4444));
   }
   for (const a of pendientes.filter(a => a.tipo === "nuevo")) {
     grupos.alertas.add(anillo(a.x, a.y, 0xef4444));
-    const f = figura(a.clase, 0xf97316); f.position.set(a.x, a.y, 0); grupos.alertas.add(f);
+    const f = figura(a.clase, 0xf97316, a.ancho, a.alto); f.position.set(a.x, a.y, 0); grupos.alertas.add(f);
     const pin = malla(new THREE.ConeGeometry(7, 16, 16), material(0xef4444, { emissive: 0x7f1d1d }), a.x, a.y, 70, false);
     pin.rotation.x = -Math.PI / 2; animados.push({ tipo: "pin", objeto: pin, fase: 0, z: 70 });
-    grupos.alertas.add(pin, etiqueta(`${a.id} · nuevo: ${a.clase}`, "roja", a.x, a.y, 95));
+    grupos.alertas.add(pin, etiqueta(`${a.id} · nuevo: ${a.que || a.clase}`, "roja", a.x, a.y, 95));
   }
 }
 
@@ -364,7 +365,7 @@ function panel(g) {
       d.className = "alerta" + (a.estado === "pendiente" ? "" : " resuelta");
       const imagen = a.foto ? `<img src="${a.foto}" alt="">` : `<div class="sinfoto"></div>`;
       d.innerHTML = `${imagen}<div><b>${a.id} · ${TIPOS[a.tipo] || a.tipo}<span class="estado ${a.estado}">${a.estado}</span></b>
-        <small>${a.clase} · ronda ${a.ronda}</small><small>${a.descripcion}</small></div>`;
+        <small>${a.que || a.clase} · ronda ${a.ronda}</small><small>${a.descripcion}</small></div>`;
       d.addEventListener("click", () => abrirModal(a));
       return d;
     }));
@@ -377,7 +378,7 @@ function panel(g) {
   }));
 }
 function abrirModal(a) {
-  texto("m-titulo", `${a.id} · ${TIPOS[a.tipo] || a.tipo}: ${a.clase}`);
+  texto("m-titulo", `${a.id} · ${TIPOS[a.tipo] || a.tipo}: ${a.que || a.clase}`);
   texto("m-texto", `${a.descripcion} · ronda ${a.ronda} · ${a.estado}${a.decidido_por ? " por " + a.decidido_por : ""}`);
   document.getElementById("m-imagenes").innerHTML = [a.foto, a.plano].filter(Boolean).map(s => `<img src="${s}" alt="">`).join("");
   document.getElementById("modal").classList.add("visible");

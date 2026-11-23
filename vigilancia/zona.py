@@ -30,6 +30,20 @@ def intrusos_en_zona(gemelo, pose, observacion):
     return resultado
 
 
+def objetos_cerca_de(gemelo, pose, observacion, punto, radio):
+    """[(objeto, punto)] de los objetos quietos a menos de `radio` cm de `punto` que no son obras, del más cercano
+    al más lejano.
+
+    Sirve para seguir a un intruso sin nombre (otro robot): cuando el vigilante se mueve ya no puede ver movimiento,
+    así que se queda con el objeto que está donde vio al intruso por última vez.
+    """
+    from nucleo.geometria import distancia
+    candidatos = [(o, p) for o, p in objetos_vigilados(gemelo, pose, observacion)
+                  if distancia(*p, *punto) <= radio and
+                  not any(distancia(obra.x, obra.y, *p) <= config.RADIO_MISMO_OBJETO_CM for obra in gemelo.obras)]
+    return sorted(candidatos, key=lambda c: distancia(*c[1], *punto))
+
+
 def objetos_vigilados(gemelo, pose, observacion):
     """[(objeto, punto)] de los objetos quietos de clases vigiladas que están dentro del museo."""
     resultado = []
