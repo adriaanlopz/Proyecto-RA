@@ -46,3 +46,16 @@ interna del robot) y se hacen con las ruedas y la odometría: ronda a 10 cm/s (a
 | Giro del SDK | +0,6° |
 | Giro propio, primera versión | +5,8° (el retraso del Bluetooth hace que frene tarde) |
 | Giro propio, frenando antes según el retraso y con corrección final | −0,1° |
+
+### P07 · Base de carga con el portátil encima
+
+Base contra un mueble, con el cable a un lado. Batería al empezar: 42 %.
+
+| Intento | Desde dónde | Resultado | Tiempo |
+|---|---|---|---|
+| Inicial | A unos 2 m (3 baldosas de 60 cm), mirando a la base | Acoplado | 50 s |
+| 1 | Sale, avanza 30 cm, gira 180° y vuelve | Acoplado | 18 s |
+| 2 | Igual | Acoplado | 17 s |
+| 3 | Igual | Acoplado | 19 s |
+
+Resultado: 3 de 3 (objetivo 3 de 3), más el acoplamiento desde 2 m. No hace falta el plan B.
