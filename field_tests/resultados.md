@@ -63,3 +63,20 @@ Base contra un mueble, con el cable a un lado. Batería al empezar: 42 %.
 | 3 | Igual | Acoplado | 19 s |
 
 Resultado: 3 de 3 (objetivo 3 de 3), más el acoplamiento desde 2 m. No hace falta el plan B.
+
+## 23/11/2026 · Sesión 2 · Cámara
+
+### Altura de la cámara
+
+Del suelo al centro de la webcam, con el portátil montado y la pantalla recta: **35 cm** (`CAMARA_ALTURA_CM`).
+
+### Calibración (tablero OpenCV de 9 × 6 esquinas interiores, cuadros de 25 mm, captura automática de 15 fotos)
+
+| Intento | Fotos | Error de reproyección | fx · fy (px) | Campo de visión horizontal | Válida |
+|---|---|---|---|---|---|
+| 1 | Tablero siempre de frente y en el centro | 1,07 px | 934 · 936 | 38° | No: sin fotos inclinadas, la focal no se puede separar de la distancia |
+| 2 | Tablero inclinado 30-45° hacia los cuatro lados y en distintas zonas | **0,59 px** | **604 · 606** | **56°** | Sí (objetivo < 1 px) |
+
+Centro óptico: cx = 304,4 px, cy = 247,4 px (imagen de 640 × 480). Se guarda en `vision/calibracion_camara.json`.
+
+Lecciones: el tablero tiene que verse entero, a 50-80 cm y quieto; si está demasiado cerca o movido, no se detecta.
