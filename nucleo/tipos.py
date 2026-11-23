@@ -35,9 +35,10 @@ class MarcaVista:
 class ObjetoVisto:
     """Objeto detectado en la imagen, medido desde la cámara.
 
-    clase: nombre en español («mochila», «persona», «movimiento»...).
+    clase: «objeto» (algo que sobresale del suelo, sin nombre), «persona» o «movimiento».
     distancia: cm desde la cámara, o None si no se ha podido estimar.
     caja: recuadro (x1, y1, x2, y2) en píxeles, si viene de una imagen real.
+    ancho_cm, alto_cm: tamaño aproximado, o None si no se ha podido medir.
     """
 
     clase: str
@@ -46,6 +47,8 @@ class ObjetoVisto:
     confianza: float = 1.0
     caja: Optional[tuple] = None
     en_movimiento: bool = False
+    ancho_cm: Optional[float] = None
+    alto_cm: Optional[float] = None
 
 
 @dataclass

@@ -6,6 +6,7 @@
   3. Repite hasta que no quedan fronteras. Al final optimiza el mapa y guarda las obras de referencia.
 """
 import config
+from avisos import mensajes
 from mapa.grafo import Nodo
 from nucleo.geometria import distancia, marca_en_mapa, normalizar_angulo, pose_desde_marca, punto_ante_marca
 from nucleo.tipos import Pose
@@ -62,7 +63,7 @@ class Exploracion:
                                             config.CAMARA_A_CENTRO_CM, theta_aprox=pose.theta)
                     rumbos.append(normalizar_angulo(real.theta - pose.theta))
             for objeto, punto in objetos_vigilados(ctx.gemelo, pose, observacion):
-                self.referencia.anadir(objeto.clase, *punto)
+                self.referencia.anadir(objeto.clase, *punto, ancho=objeto.ancho_cm, alto=objeto.alto_cm)
         return rumbos
 
     async def _corregir_rumbo(self, rumbos):
@@ -152,8 +153,10 @@ class Exploracion:
             nuevo_nodo = await self._visitar(*frontera[1:])
         await self._optimizar()
         for objeto in self.referencia.confirmados(config.CONFIRMACIONES_OBJETO):
-            obra = ctx.gemelo.nueva_obra(objeto.clase, objeto.x, objeto.y)
-            ctx.log(f"Obra de referencia: {obra.nombre} en {obra.sala or 'sin sala'} ({obra.x:.0f}, {obra.y:.0f}) cm.", "ok")
+            obra = ctx.gemelo.nueva_obra(objeto.clase, objeto.x, objeto.y, ancho=objeto.ancho, alto=objeto.alto)
+            medida = mensajes.tamano(obra.ancho, obra.alto)
+            ctx.log(f"Obra de referencia: {obra.nombre}{' (' + medida + ')' if medida else ''} en "
+                    f"{obra.sala or 'sin sala'} ({obra.x:.0f}, {obra.y:.0f}) cm.", "ok")
         ctx.log(f"Mapa terminado: {len(ctx.grafo.nodos)} nodos, {len(ctx.grafo.aristas)} aristas y "
                 f"{len(ctx.gemelo.obras)} obras.")
         await ir_a_nodo(ctx, "BASE")

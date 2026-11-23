@@ -65,7 +65,7 @@ def _tarjeta_alerta(gemelo, anomalia, carpeta):
     imagen = f'<img src="{_img(foto, "image/jpeg")}" alt="Foto de {anomalia.id}">' if foto else ""
     decidido = f" por {html.escape(anomalia.decidido_por)}" if anomalia.decidido_por else ""
     return f"""<article class="alerta">{imagen}<div class="cuerpo">
-<h3>{anomalia.id} · {html.escape(anomalia.clase)}</h3>
+<h3>{anomalia.id} · {html.escape(anomalia.que or anomalia.clase)}</h3>
 <p><span class="pastilla {color}">{tipo}</span><span class="pastilla {color_estado}">{estado}{decidido}</span></p>
 <p>📍 {html.escape(lugar)}</p><p>🧭 {coordenadas}</p></div></article>"""
 

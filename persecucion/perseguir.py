@@ -9,7 +9,7 @@ from avisos.plano import dibujar_plano
 from nucleo.geometria import distancia
 from persecucion.protocolo import EstadoPersecucion, Parametros, ProtocoloPersecucion
 from robot.base import ANGULOS_IR
-from vigilancia.zona import intrusos_en_zona
+from vigilancia.zona import intrusos_en_zona, objetos_cerca_de
 
 MOTIVOS = {
     "descartado": "falsa alarma, el movimiento no se ha confirmado",
@@ -38,12 +38,14 @@ async def _avisar_inicio(ctx, clase, punto, pose):
     lugar, coordenadas = mensajes.ubicacion(gemelo, x, y)
     anomalia = gemelo.nueva_anomalia("intruso", clase, x, y, f"{lugar} ({coordenadas})", ctx.robot.ahora())
     await ctx.robot.sonido("alarma")
-    ctx.log(f"{anomalia.id} · Intruso ({clase}) en {lugar}: le sigo.", "alerta")
+    que = mensajes.describir(clase, en_movimiento=clase == config.CLASE_OBJETO)
+    anomalia.que = que
+    ctx.log(f"{anomalia.id} · Intruso ({que}) en {lugar}: le sigo.", "alerta")
     foto = await ctx.percepcion.foto(f"{anomalia.id} · Intruso · Ronda {gemelo.ronda}", resaltar=clase)
     plano = dibujar_plano(gemelo, marcar=(x, y), etiqueta=f"{anomalia.id} · intruso", titulo=f"{anomalia.id} · Intruso",
                           subtitulo=f"{lugar} · {coordenadas}")
     ctx.guardar_adjuntos(anomalia, foto, plano)
-    texto = mensajes.alerta(anomalia, clase, lugar, coordenadas, "Le sigo y aviso de su posición cada 5 s.")
+    texto = mensajes.alerta(anomalia, que, lugar, coordenadas, "Le sigo y aviso de su posición cada 5 s.")
     await ctx.notificador.enviar_alerta(anomalia, texto, foto, plano)
     return anomalia
 
@@ -60,6 +62,9 @@ async def perseguir(ctx):
         observacion = await ctx.percepcion.observar(quieto=protocolo.estado == EstadoPersecucion.CONFIRMANDO)
         pose = await ctx.pose()
         elegido = _elegir(intrusos_en_zona(gemelo, pose, observacion))
+        if elegido is None and trayectoria and protocolo.estado != EstadoPersecucion.CONFIRMANDO:
+            cercanos = objetos_cerca_de(gemelo, pose, observacion, trayectoria[-1], config.RADIO_SEGUIMIENTO_CM)
+            elegido = cercanos[0] if cercanos else None
         medida = None
         if elegido:
             objetivo, punto = elegido

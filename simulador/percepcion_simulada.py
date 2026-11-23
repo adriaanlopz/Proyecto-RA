@@ -1,5 +1,8 @@
 """Cámara simulada: genera las mismas observaciones que la percepción real a partir del mundo simulado.
 
+Como la cámara real, no pone nombre a los objetos: los da como «objeto» con su tamaño aproximado. Solo las
+personas conservan su clase. Un intruso que no es una persona (otro robot) es un objeto que se mueve.
+
 También dibuja la vista en primera persona de la webcam (pared, suelo en perspectiva, marcas y objetos) para que
 las fotos de las alertas de la simulación se parezcan a las reales.
 """
@@ -12,7 +15,7 @@ import numpy as np
 import config
 from nucleo.geometria import a_robot, normalizar_angulo
 from nucleo.tipos import MarcaVista, ObjetoVisto, Observacion
-from vision.overlay import AMBAR, ROJO, Lienzo, caja_deteccion, marco_vigilancia
+from vision.overlay import Lienzo, marco_vigilancia
 
 ANCHO, ALTO = 640, 400
 FOCAL = (ANCHO / 2) / math.tan(math.radians(config.CAMPO_VISION_GRADOS / 2))
@@ -31,6 +34,12 @@ class PercepcionSimulada:
         self.ruido_distancia = ruido_distancia
         self.ruido_rumbo = ruido_rumbo
         self.azar = random.Random(semilla)
+        self.azar_tamano = random.Random(semilla + 1)
+
+    def _tamano(self, clase):
+        ancho, alto = MEDIDAS.get(clase, (30, 40))
+        error = 1.0 + self.azar_tamano.gauss(0.0, 0.05)
+        return ancho * error, alto * error
 
     def _camara(self):
         r = self.robot.real
@@ -67,21 +76,29 @@ class PercepcionSimulada:
         for o in self.mundo.objetos_presentes():
             medida = self._medir(o.x, o.y, config.ALCANCE_OBJETOS_CM)
             if medida:
-                objetos.append(ObjetoVisto(o.clase, medida[1], medida[0], 0.9))
+                ancho, alto = self._tamano(o.clase)
+                objetos.append(ObjetoVisto(config.CLASE_OBJETO, medida[1], medida[0], 0.9, ancho_cm=ancho, alto_cm=alto))
         intruso = self.mundo.intruso
         if intruso and intruso.activo:
             medida = self._medir(intruso.x, intruso.y, config.ALCANCE_OBJETOS_CM)
             if medida:
-                objetos.append(ObjetoVisto(intruso.clase, medida[1], medida[0], 0.9, en_movimiento=quieto))
+                clase = "persona" if intruso.clase == "persona" else config.CLASE_OBJETO
+                ancho, alto = self._tamano(intruso.clase)
+                objetos.append(ObjetoVisto(clase, medida[1], medida[0], 0.9, en_movimiento=quieto,
+                                           ancho_cm=ancho, alto_cm=alto))
         return Observacion(self.robot.ahora(), marcas, objetos)
 
     async def foto(self, titulo="VIGILANTE", resaltar=None):
         """Vista en primera persona con marco de cámara de seguridad y recuadros de detección (JPEG)."""
+        from vision.percepcion import dibujar_objetos
         pose = self.robot.real
         lienzo = Lienzo(vista_en_primera_persona(self.mundo, pose))
+        objetos = []
         for clase, caja, dist in cajas_visibles(self.mundo, pose):
-            texto = f"{clase} 0,9{len(clase) % 9} · {dist / 100:.1f} m".replace(".", ",")
-            caja_deteccion(lienzo, caja, texto, ROJO if clase == resaltar else AMBAR)
+            ancho, alto = MEDIDAS.get(clase, (30, 40))
+            generica = "persona" if clase == "persona" else config.CLASE_OBJETO
+            objetos.append(ObjetoVisto(generica, 0.0, dist, 0.9, caja, ancho_cm=ancho, alto_cm=alto))
+        dibujar_objetos(lienzo, objetos, resaltar)
         marco_vigilancia(lienzo, f"{titulo} · SIMULACIÓN")
         ok, datos = cv2.imencode(".jpg", lienzo.terminar(), [cv2.IMWRITE_JPEG_QUALITY, 90])
         return datos.tobytes() if ok else None

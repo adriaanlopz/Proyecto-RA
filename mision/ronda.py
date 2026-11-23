@@ -29,10 +29,10 @@ async def procesar_decisiones(ctx):
             continue
         anomalia.estado, anomalia.decidido_por = decision, quien
         if decision == "normal" and anomalia.tipo == "nuevo":
-            obra = gemelo.nueva_obra(anomalia.clase, anomalia.x, anomalia.y)
+            obra = gemelo.nueva_obra(anomalia.clase, anomalia.x, anomalia.y, ancho=anomalia.ancho, alto=anomalia.alto)
             ctx.log(f"{id_anomalia} es normal ({quien}): «{obra.nombre}» pasa a formar parte del museo.", "ok")
         elif decision == "normal" and anomalia.tipo == "desaparecido":
-            for obra in [o for o in gemelo.obras if coincide(o, anomalia.clase, anomalia.x, anomalia.y, 1.0)]:
+            for obra in [o for o in gemelo.obras if coincide(o, anomalia.x, anomalia.y, 1.0)]:
                 gemelo.quitar_obra(obra.id)
             ctx.log(f"{id_anomalia} es normal ({quien}): la obra deja de vigilarse.", "ok")
         else:
@@ -51,7 +51,7 @@ async def recordar_pendientes(ctx):
         minutos = int((ahora - anomalia.instante) // 60)
         tipo = mensajes.TITULOS.get(anomalia.tipo, ("", anomalia.tipo))[1].capitalize()
         texto = (f"🔴 <b>Sigue sin atender · {anomalia.id}</b> (hace {minutos} min)\n"
-                 f"{tipo}: {mensajes.e(anomalia.clase)}\n📍 {mensajes.e(anomalia.descripcion)}")
+                 f"{tipo}: {mensajes.e(anomalia.que or anomalia.clase)}\n📍 {mensajes.e(anomalia.descripcion)}")
         ctx.log(f"Recordatorio: {anomalia.id} sigue sin atender.", "aviso")
         await ctx.robot.sonido("aviso")
         await ctx.notificador.enviar_alerta(anomalia, texto)
@@ -65,26 +65,27 @@ async def _confirmar(ctx, avistamiento, intentos=3):
         observacion = await observar_quieto(ctx)
         pose = await ctx.pose()
         for objeto, punto in objetos_vigilados(ctx.gemelo, pose, observacion):
-            if objeto.clase == avistamiento.clase and \
-                    distancia(*punto, avistamiento.x, avistamiento.y) <= config.RADIO_MISMO_OBJETO_CM:
-                avistamiento.anadir(*punto)
+            if distancia(*punto, avistamiento.x, avistamiento.y) <= config.RADIO_MISMO_OBJETO_CM:
+                avistamiento.anadir(*punto, ancho=objeto.ancho_cm, alto=objeto.alto_cm)
                 vistas += 1
                 break
     return vistas
 
 
-async def alertar(ctx, tipo, clase, x, y, que, excluir_obra=None, extra=None):
+async def alertar(ctx, tipo, clase, x, y, que, excluir_obra=None, extra=None, ancho=None, alto=None):
     """Crea la anomalía, hace la foto y el plano, los guarda y los envía con los botones de decisión."""
     gemelo = ctx.gemelo
     lugar, coordenadas = mensajes.ubicacion(gemelo, x, y, excluir_obra)
-    anomalia = gemelo.nueva_anomalia(tipo, clase, x, y, f"{lugar} ({coordenadas})", ctx.robot.ahora())
+    anomalia = gemelo.nueva_anomalia(tipo, clase, x, y, f"{lugar} ({coordenadas})", ctx.robot.ahora(),
+                                     ancho=ancho, alto=alto, que=que)
     texto = mensajes.alerta(anomalia, que, lugar, coordenadas, extra)
     titulo = mensajes.TITULOS.get(tipo, ("", tipo))[1].capitalize()
     await ctx.robot.luz("alarma", parpadeo=True)
     await ctx.robot.sonido("alarma")
     ctx.log(f"{anomalia.id} · {titulo}: {que}. {lugar}", "alerta")
     await ctx.actualizar_gemelo("alarma", forzar=True)
-    foto = await ctx.percepcion.foto(f"{anomalia.id} · {titulo} · Ronda {gemelo.ronda}", resaltar=clase)
+    foto = await ctx.percepcion.foto(f"{anomalia.id} · {titulo} · Ronda {gemelo.ronda}",
+                                     resaltar=None if tipo == "desaparecido" else clase)
     plano = dibujar_plano(gemelo, marcar=(x, y), etiqueta=f"{anomalia.id} · {que}", titulo=f"{anomalia.id} · {titulo}",
                           subtitulo=f"{lugar} · {coordenadas}")
     ctx.guardar_adjuntos(anomalia, foto, plano)
@@ -109,12 +110,16 @@ class Ronda:
             self.intruso_visto = True
             return True
         for objeto, punto in objetos_vigilados(self.ctx.gemelo, pose, observacion):
-            self.vistos.anadir(objeto.clase, *punto)
+            self.vistos.anadir(objeto.clase, *punto, ancho=objeto.ancho_cm, alto=objeto.alto_cm)
         return False
 
+    def _pendiente_en(self, tipo, x, y):
+        """Alerta del mismo tipo, aún sin atender, en ese sitio (de esta ronda o de una anterior)."""
+        return next((a for a in self.ctx.gemelo.anomalias if a.tipo == tipo and a.estado == "pendiente" and
+                     distancia(a.x, a.y, x, y) <= config.RADIO_MISMO_OBJETO_CM), None)
+
     def _ya_avisado(self, objeto):
-        return any(a.clase == objeto.clase and distancia(a.x, a.y, objeto.x, objeto.y) <= config.RADIO_MISMO_OBJETO_CM
-                   for a in self.avisados)
+        return any(distancia(a.x, a.y, objeto.x, objeto.y) <= config.RADIO_MISMO_OBJETO_CM for a in self.avisados)
 
     async def _vigilar_nodo(self):
         """Barrido en el nodo: persecución si hay intruso; confirmación y aviso de objetos nuevos."""
@@ -134,13 +139,19 @@ class Ronda:
             if self._ya_avisado(objeto) or not es_nuevo(objeto, ctx.gemelo.obras, config.RADIO_MISMO_OBJETO_CM):
                 continue
             self.avisados.append(objeto)
+            pendiente = self._pendiente_en("nuevo", objeto.x, objeto.y)
+            if pendiente:
+                ctx.log(f"Sigue ahí lo de {pendiente.id} (sin atender): no repito el aviso.", "tenue")
+                continue
             await ctx.robot.luz("aviso")
-            ctx.log(f"Veo algo nuevo ({objeto.clase}): me acerco a confirmarlo.", "aviso")
+            que = mensajes.describir(objeto.clase, objeto.ancho, objeto.alto)
+            ctx.log(f"Veo algo nuevo ({que}): me acerco a confirmarlo.", "aviso")
             if await _confirmar(ctx, objeto) < 2:
-                ctx.log(f"La {objeto.clase} no se confirma: no aviso.", "tenue")
+                ctx.log("No se confirma: no aviso.", "tenue")
                 continue
             self.resumen["nuevos"] += 1
-            await alertar(ctx, "nuevo", objeto.clase, objeto.x, objeto.y, objeto.clase)
+            que = mensajes.describir(objeto.clase, objeto.ancho, objeto.alto)
+            await alertar(ctx, "nuevo", objeto.clase, objeto.x, objeto.y, que, ancho=objeto.ancho, alto=objeto.alto)
 
     def _revisada(self, obra):
         """Una obra solo cuenta como desaparecida si en esta ronda se ha visitado algún nodo cerca de ella."""
@@ -151,13 +162,20 @@ class Ronda:
         ctx = self.ctx
         candidatas = desaparecidas(ctx.gemelo.obras, self.vistos.objetos, config.RADIO_MISMO_OBJETO_CM)
         for obra in [o for o in candidatas if self._revisada(o)]:
+            pendiente = self._pendiente_en("desaparecido", obra.x, obra.y)
+            if pendiente:
+                self.resumen["desaparecidos"] += 1
+                ctx.log(f"«{obra.nombre}» sigue faltando ({pendiente.id}, sin atender): no repito el aviso.", "aviso")
+                continue
             cercano = min(ctx.grafo.nodos.values(), key=lambda n: distancia(n.x, n.y, obra.x, obra.y))
             if await ir_a_nodo(ctx, cercano.nombre, relocalizar_al_llegar=False):
                 await piloto.mirar_a(ctx.robot, ctx.localizador, obra.x, obra.y)
                 await observar_quieto(ctx)
             self.resumen["desaparecidos"] += 1
+            medida = mensajes.tamano(obra.ancho, obra.alto)
+            extra = (f"Medía unos {medida}. " if medida else "") + "No está donde la dejé en el mapa de referencia."
             await alertar(ctx, "desaparecido", obra.clase, obra.x, obra.y, f"«{obra.nombre}»", excluir_obra=obra.id,
-                          extra="No está donde la dejé en el mapa de referencia.")
+                          extra=extra, ancho=obra.ancho, alto=obra.alto)
 
     async def _cerrar(self, inicio_reloj, inicio_robot, correcciones_previas):
         """Resumen, plano con el recorrido e informe HTML de la ronda."""

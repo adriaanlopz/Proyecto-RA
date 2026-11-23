@@ -79,7 +79,7 @@ python -m unittest discover -s tests -t .
 
 ## Con el Create 3
 
-1. **Entorno:** describir las salas y paredes en `museo.json` (cm, origen en la base, eje x hacia donde mira el robot al salir). Las salas son la **zona vigilada**: no hacen falta paredes de verdad. Todo lo que la cámara vea fuera de ellas se ignora (compañeros mirando la demo, mochilas del resto de la clase), igual que las marcas que no son nuestras (`MARCAS_PROPIAS`, ids 0 a 9). Si el aula tiene muchos objetos de una clase que no interesa vigilar, se añade a `CLASES_IGNORADAS` en `config.py`.
+1. **Entorno:** describir las salas y paredes en `museo.json` (cm, origen en la base, eje x hacia donde mira el robot al salir). Las salas son la **zona vigilada**: no hacen falta paredes de verdad. Todo lo que la cámara vea fuera de ellas se ignora (compañeros mirando la demo, mochilas del resto de la clase), igual que las marcas que no son nuestras (`MARCAS_PROPIAS`, ids 0 a 9). Dentro de las salas se vigila todo lo que sobresale del suelo, sin ponerle nombre, así que las obras se eligen de un color que no se parezca al del suelo.
 2. **Marcas:** imprimir `vision/imprimir/marcas_aruco_A4.pdf`. La **marca 0 va detrás de la base**: ancla el mapa. El resto, en las paredes, de forma que cada una se vea desde otra (a menos de 3 m).
 3. **Cámara:** calibrar la webcam con el portátil ya montado (`python vision/calibrar_camara.py`) y medir su altura en `config.py` (`CAMARA_ALTURA_CM`).
 4. **Telegram:** ver la sección «Bot de Telegram». Sin `.env`, los avisos salen por consola.
@@ -99,7 +99,7 @@ python main.py --solo-rondas --rondas 3  # con el mapa ya guardado
 | `museo.json` | Salas y paredes del entorno real |
 | `nucleo/` | Tipos comunes (pose, marca vista, objeto visto) y geometría |
 | `robot/` | Interfaz del robot, adaptador del Create 3 (mismas llamadas y calibración IR que la Lab 02) y piloto reactivo |
-| `vision/` | Cámara, marcas ArUco y calibración, YOLO, detección de movimiento, distancia a los objetos y marco de las fotos |
+| `vision/` | Cámara, marcas ArUco y calibración, objetos sin nombre por el suelo (distancia y tamaño), personas con YOLO, movimiento y marco de las fotos |
 | `mapa/` | Grafo con Dijkstra, localización con marcas y SLAM topológico con cierre de bucle |
 | `gemelo/` | Gemelo digital en JSON, visor 3D web y su servidor |
 | `vigilancia/` | Objetos nuevos y desaparecidos, y su ubicación en el plano |
@@ -123,8 +123,9 @@ python main.py --solo-rondas --rondas 3  # con el mapa ya guardado
 
 ## Limitaciones conocidas
 
-- La distancia a los objetos con la cámara supone que están apoyados en el suelo y que el suelo es plano.
-- La detección de movimiento solo funciona con el robot parado; mientras persigue, sigue a las personas con YOLO.
+- Los objetos se detectan porque no se parecen al suelo: uno del mismo color que el suelo no se ve. La distancia y el tamaño suponen que están apoyados en un suelo plano, y el alto solo se mide si el objeto no se confunde con el fondo.
+- No se dice qué es cada objeto (YOLO falla mucho con objetos pequeños); se compara por su sitio y su tamaño.
+- La detección de movimiento solo funciona con el robot parado; mientras persigue, sigue a las personas con YOLO y a lo que no tiene nombre (otro robot) por su última posición.
 - El robot va a unos 0,3 m/s como mucho: sigue y documenta al intruso, no lo alcanza.
 - Sin probar todavía con el robot real: ajustes de calibración, acoplamiento con el portátil encima y alcance real de las marcas.
 

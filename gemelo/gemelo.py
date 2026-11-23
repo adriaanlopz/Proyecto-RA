@@ -23,6 +23,8 @@ class Obra:
     x: float
     y: float
     sala: Optional[str] = None
+    ancho: Optional[float] = None
+    alto: Optional[float] = None
 
 
 @dataclass
@@ -44,6 +46,10 @@ class Anomalia:
     plano: Optional[str] = None
     trayectoria: list = field(default_factory=list)
     recordatorios: int = 0
+    ancho: Optional[float] = None
+    alto: Optional[float] = None
+    que: Optional[str] = None
+    """Qué es, en palabras, para los avisos y el visor: «objeto de unos 32 × 45 cm», «persona», «Obra 3»."""
 
 
 @dataclass
@@ -87,18 +93,21 @@ class Gemelo:
             return None
         return min(candidatas, key=lambda o: distancia(o.x, o.y, x, y))
 
-    def nueva_obra(self, clase, x, y, nombre=None):
+    def nueva_obra(self, clase, x, y, nombre=None, ancho=None, alto=None):
         numero = 1 + max([int(o.id[1:]) for o in self.obras if o.id[1:].isdigit()] or [0])
-        obra = Obra(f"O{numero}", nombre or f"{clase.capitalize()} {numero}", clase, x, y, self.sala_de(x, y))
+        nombre = nombre or (f"Obra {numero}" if clase == "objeto" else f"{clase.capitalize()} {numero}")
+        obra = Obra(f"O{numero}", nombre, clase, x, y, self.sala_de(x, y),
+                    round(ancho, 1) if ancho else None, round(alto, 1) if alto else None)
         self.obras.append(obra)
         return obra
 
     def quitar_obra(self, id_obra):
         self.obras = [o for o in self.obras if o.id != id_obra]
 
-    def nueva_anomalia(self, tipo, clase, x, y, descripcion, instante):
+    def nueva_anomalia(self, tipo, clase, x, y, descripcion, instante, ancho=None, alto=None, que=None):
         anomalia = Anomalia(f"A{len(self.anomalias) + 1}", tipo, clase, x, y, self.sala_de(x, y), descripcion,
-                            self.ronda, instante)
+                            self.ronda, instante, ancho=round(ancho, 1) if ancho else None,
+                            alto=round(alto, 1) if alto else None, que=que or clase)
         self.anomalias.append(anomalia)
         return anomalia
 
