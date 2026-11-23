@@ -37,7 +37,7 @@ class Parametros:
     @classmethod
     def desde_config(cls, cfg):
         return cls(imagenes_confirmacion=cfg.IMAGENES_CONFIRMACION, velocidad_max=cfg.VELOCIDAD_MAX_PERSECUCION_CM_S,
-                   velocidad_giro_max=cfg.VELOCIDAD_GIRO_MAX_GRADOS_S, velocidad_busqueda=cfg.VELOCIDAD_BUSQUEDA_GRADOS_S,
+                   velocidad_giro_max=cfg.VELOCIDAD_GIRO_PERSECUCION_GRADOS_S, velocidad_busqueda=cfg.VELOCIDAD_BUSQUEDA_GRADOS_S,
                    distancia_seguimiento=cfg.DISTANCIA_SEGUIMIENTO_CM, distancia_minima=cfg.DISTANCIA_MINIMA_CM,
                    tiempo_max_s=cfg.TIEMPO_MAX_PERSECUCION_S, tiempo_perdido_s=cfg.TIEMPO_PERDIDO_S,
                    intervalo_aviso_s=cfg.INTERVALO_AVISO_POSICION_S)

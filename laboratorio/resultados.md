@@ -28,3 +28,21 @@ Medidas reales con el robot (C3_UIEC_Grupo5) y el portátil encima. Sirven para 
 - Comprobación con la caja a 30 cm: 29,6 cm, error de −0,4 cm. Objetivo (< 3 cm) cumplido.
 - Primer intento fallido: la caja estaba a unos 2 m, fuera del alcance de los IR (unos 35 cm), y se leía «libre».
 - Los sensores laterales mantienen la calibración de la Lab 02: solo se ha medido el central.
+
+### P03 · Odometría con el portátil encima
+
+| Medida | Odometría | Observado |
+|---|---|---|
+| Avance pedido de 100 cm | 100,4 cm | Correcto a simple vista desde la junta de las baldosas (sin medir al milímetro) |
+| Una vuelta (360°) | Desvío de +0,6° | Termina paralelo a la junta a simple vista |
+| Portátil | | Se desliza un poco al moverse: hay que sujetarlo mejor (antideslizante o cinta) |
+
+Como el portátil resbalaba, los giros y avances dejan de usar `turn_left` y `move` del SDK (van a la velocidad
+interna del robot) y se hacen con las ruedas y la odometría: ronda a 10 cm/s (antes 15), giro en el sitio a
+30°/s, arranques suaves (20 cm/s² y 90°/s²) y frenada inmediata. La persecución conserva 25 cm/s y 60°/s.
+
+| Vuelta completa (360°) | Desvío según la odometría |
+|---|---|
+| Giro del SDK | +0,6° |
+| Giro propio, primera versión | +5,8° (el retraso del Bluetooth hace que frene tarde) |
+| Giro propio, frenando antes según el retraso y con corrección final | −0,1° |
