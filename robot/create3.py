@@ -14,13 +14,14 @@ CALIBRACION_IR = [
     (6, 122.2863, -0.43260, 25),
     (5, 101.8518, -0.43939, 18),
     (4, 127.3257, -0.44309, 27),
-    (3, 234.3508, -0.55373, 41),
+    (3, 228.9, -0.5129, 41),
     (2, 189.5197, -0.52484, 34),
     (1, 139.6740, -0.45674, 30),
     (0, 99.8048, -0.42450, 17),
 ]
 """Por sensor, de derecha a izquierda: índice en el vector del SDK y calibración distancia = a * lectura ** b
-(Sesión 04 y Lab 02), con la lectura mínima por debajo de la cual se considera que no hay obstáculo."""
+(Sesión 04 y Lab 02), con la lectura mínima por debajo de la cual se considera que no hay obstáculo.
+El sensor central se recalibró el 23/11/2026 con el portátil encima (P02: 10,5, 20 y 30 cm con regla)."""
 
 
 INTENTOS_BLUETOOTH = 5
@@ -77,6 +78,11 @@ class RobotCreate3(Robot):
         ir = await self._pedir(self.sdk.get_ir_proximity, "sensores IR")
         lecturas = ir.sensors
         return [lectura_a_cm(lecturas[i], a, b, u) for i, a, b, u in CALIBRACION_IR]
+
+    async def leer_ir_crudo(self):
+        """Lecturas del SDK sin convertir, de derecha a izquierda (para recalibrar los IR)."""
+        ir = await self._pedir(self.sdk.get_ir_proximity, "sensores IR")
+        return [ir.sensors[i] for i, *_ in CALIBRACION_IR]
 
     async def velocidades(self, v, w):
         w_rad = math.radians(w)
