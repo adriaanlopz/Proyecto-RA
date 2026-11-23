@@ -59,15 +59,62 @@ def capturar(cfg, fuente, carpeta):
                 return False
 
 
+def capturar_auto(cfg, fuente, carpeta, objetivo, tiempo_max=180.0):
+    """Sin ventana: guarda una foto cada vez que ve el tablero en una posición distinta de la anterior."""
+    import time
+    import numpy as np
+    esquinas = tuple(cfg["esquinas_tablero"])
+    for vieja in carpeta.glob("*.png"):
+        vieja.unlink()
+    guardadas, ultimo_centro, ultimo_tamano, ultima_vez = 0, None, None, 0.0
+    print(f"Mueve el tablero delante de la cámara: centro, esquinas, cerca, lejos e inclinado. Objetivo: {objetivo} fotos.")
+    with vision.CamaraMovil(fuente) as camara:
+        inicio = time.monotonic()
+        imagen, ultimo = camara.esperar_imagen(10)
+        if imagen is None:
+            print(f"No llega imagen de la cámara {fuente}.")
+            return False
+        while guardadas < objetivo and time.monotonic() - inicio < tiempo_max:
+            imagen, ultimo = camara.esperar_imagen(5, ultimo)
+            if imagen is None:
+                print("Se ha cortado el vídeo.")
+                return False
+            puntos = vision.buscar_tablero(cv2.cvtColor(imagen, cv2.COLOR_BGR2GRAY), esquinas)
+            if puntos is None or time.monotonic() - ultima_vez < 1.2:
+                continue
+            centro = puntos.reshape(-1, 2).mean(axis=0)
+            tamano = float(np.ptp(puntos.reshape(-1, 2)[:, 0]))
+            parecida = ultimo_centro is not None and np.linalg.norm(centro - ultimo_centro) < 40 and \
+                abs(tamano - ultimo_tamano) < 0.1 * ultimo_tamano
+            if parecida:
+                continue
+            guardadas += 1
+            vision.guardar_imagen(carpeta / f"foto_{guardadas:02d}.png", imagen)
+            ultimo_centro, ultimo_tamano, ultima_vez = centro, tamano, time.monotonic()
+            print(f"Foto {guardadas} de {objetivo} guardada (tablero en x = {centro[0]:.0f}, y = {centro[1]:.0f} px)")
+    if guardadas < objetivo:
+        print(f"Solo se han guardado {guardadas} fotos en {tiempo_max:.0f} s.")
+    return guardadas >= 8
+
+
 def main(argv=None):
     cfg = vision.cargar_config()
     p = argparse.ArgumentParser(description="Calibra la cámara del móvil con el tablero impreso.")
     p.add_argument("fuente", nargs="?", default=cfg["fuente"], help="URL del vídeo del móvil o número de webcam")
     p.add_argument("--solo-calcular", action="store_true", help="calcula con las fotos ya guardadas, sin abrir la cámara")
+    p.add_argument("--auto", type=int, default=0, help="sin ventana: guarda solo N fotos del tablero y calcula")
+    p.add_argument("--cuadro-mm", type=float, default=None,
+                   help="lado real de un cuadro (mm), por ejemplo medido en la pantalla del móvil")
     a = p.parse_args(argv)
+    if a.cuadro_mm:
+        cfg["lado_cuadro_tablero_mm"] = a.cuadro_mm
+        print(f"Lado del cuadro: {a.cuadro_mm} mm")
     carpeta = vision.CARPETA / "fotos_calibracion"
     carpeta.mkdir(exist_ok=True)
-    if not a.solo_calcular:
+    if a.auto:
+        if not capturar_auto(cfg, a.fuente, carpeta, a.auto):
+            return 1
+    elif not a.solo_calcular:
         seguir = capturar(cfg, a.fuente, carpeta)
         cv2.destroyAllWindows()
         if not seguir:

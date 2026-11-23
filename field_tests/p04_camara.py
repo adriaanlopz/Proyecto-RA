@@ -90,12 +90,13 @@ def main():
     p.add_argument("--camara", default=str(config.CAMARA_FUENTE))
     p.add_argument("--captura", type=int, default=0, help="número de fotos sin ventana (0 = ventana en directo)")
     p.add_argument("--intervalo", type=float, default=1.5, help="segundos entre fotos en modo captura")
+    p.add_argument("--confianza", type=float, default=0.3, help="confianza mínima de YOLO para mostrar un objeto")
     args = p.parse_args()
     cfg = vision.cargar_config()
     calibracion = vision.cargar_calibracion(vision.CARPETA / cfg["calibracion"])
     if calibracion is None:
         print("Sin calibración: se usa una aproximada (distancias orientativas). Calibra con: python vision/calibrar_camara.py 0")
-    detector = DetectorObjetos(confianza=config.CONFIANZA_MINIMA)
+    detector = DetectorObjetos(confianza=args.confianza)
     with vision.CamaraMovil(args.camara) as camara:
         if args.captura:
             capturar(args, camara, calibracion, detector, cfg)
