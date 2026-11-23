@@ -36,6 +36,17 @@ def _misma_cosa(caja_yolo, caja_suelo):
     return menor > 0 and comun >= 0.5 * menor and abs(caja_yolo[3] - caja_suelo[3]) <= max(10, 0.15 * alto)
 
 
+def _pies_de(caja_suelo, caja_persona):
+    """True si lo que sobresale del suelo son los pies de la persona: está bajo su recuadro y apoya donde ella.
+
+    Un objeto delante de la persona apoya más abajo en la imagen (más cerca), así que no se descarta.
+    """
+    comun = min(caja_suelo[2], caja_persona[2]) - max(caja_suelo[0], caja_persona[0])
+    ancho = caja_suelo[2] - caja_suelo[0]
+    margen = max(15, 0.1 * (caja_persona[3] - caja_persona[1]))
+    return ancho > 0 and comun >= 0.5 * ancho and abs(caja_suelo[3] - caja_persona[3]) <= margen
+
+
 def crear_detector_suelo():
     return DetectorSuelo(ancho_min_cm=config.ANCHO_MIN_OBJETO_CM, ancho_max_cm=config.ANCHO_MAX_OBJETO_CM,
                          alcance_cm=config.ALCANCE_OBJETOS_CM)
@@ -55,16 +66,17 @@ def analizar_escena(imagen, fx, fy, cx, cy, detector, suelo, movimiento=None, al
         se_mueve = any(_solapan(caja, c) for c in cambios)
         objetos.append(ObjetoVisto("persona", rumbo, dist, confianza, caja, se_mueve))
     for bulto in suelo.detectar(imagen, fx, fy, cx, cy, altura_cm, inclinacion):
-        if any(_solapan(bulto.caja, caja) for _, caja in personas):
+        if any(_pies_de(bulto.caja, caja) for _, caja in personas):
             continue
-        caja, alto = bulto.caja, bulto.alto_cm
+        caja, ancho, alto = bulto.caja, bulto.ancho_cm, bulto.alto_cm
         for otra in otras:
             if _misma_cosa(otra, caja):
                 caja = (min(caja[0], otra[0]), min(caja[1], otra[1]), max(caja[2], otra[2]), caja[3])
+                ancho = max(ancho, (caja[2] - caja[0]) * bulto.adelante / fx)
                 alto = max(1.0, alto_en_fila(caja[1], bulto.adelante, cy, fy, altura_cm, inclinacion))
         se_mueve = any(_solapan(caja, c) for c in cambios)
         objetos.append(ObjetoVisto(config.CLASE_OBJETO, bulto.rumbo, bulto.distancia, 1.0, caja, se_mueve,
-                                   bulto.ancho_cm, alto))
+                                   ancho, alto))
     for caja in cambios:
         if not any(_solapan(caja, o.caja) for o in objetos):
             rumbo, dist = medir_objeto(caja, "movimiento", cx, cy, fx, fy, altura_cm, inclinacion)
