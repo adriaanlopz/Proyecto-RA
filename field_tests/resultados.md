@@ -47,6 +47,10 @@ interna del robot) y se hacen con las ruedas y la odometría: ronda a 10 cm/s (a
 | Giro propio, primera versión | +5,8° (el retraso del Bluetooth hace que frene tarde) |
 | Giro propio, frenando antes según el retraso y con corrección final | −0,1° |
 
+Segundo ajuste, porque la pantalla temblaba en las frenadas: la frenada también es progresiva (40 cm/s² y 120°/s²),
+el arranque más suave (10 cm/s² y 60°/s²) y el giro a 25°/s. Solo la parada de seguridad es inmediata. Con el
+robot: sale de la base, avance de 50 cm → 49,6 cm según la odometría; vuelta completa → +0,4°.
+
 ### P07 · Base de carga con el portátil encima
 
 Base contra un mueble, con el cable a un lado. Batería al empezar: 42 %.
