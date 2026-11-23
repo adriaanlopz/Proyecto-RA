@@ -80,3 +80,20 @@ Del suelo al centro de la webcam, con el portátil montado y la pantalla recta: 
 Centro óptico: cx = 304,4 px, cy = 247,4 px (imagen de 640 × 480). Se guarda en `vision/calibracion_camara.json`.
 
 Lecciones: el tablero tiene que verse entero, a 50-80 cm y quieto; si está demasiado cerca o movido, no se detecta.
+
+### P04 · Objetos sin nombre en el suelo (mochila negra, cámara a 35 cm, distancia hasta el centro del objeto)
+
+| Real | Medido | Error de distancia | Tamaño medido |
+|---|---|---|---|
+| 1 m | No se mide | | La base queda fuera de la imagen |
+| 1,5 m | 1,4 m | −10 cm | 36 cm de ancho (el alto no: se junta con lo de detrás) |
+| 2 m | 1,9 m | −10 cm | 43 × 45 cm |
+
+- Objetivo de distancia (< 20 cm) cumplido. El tamaño es aproximado, que es lo que se busca.
+- Con la cámara recta a 35 cm, el suelo empieza a verse a unos 90 cm: lo que está más cerca no se puede situar
+  (de 0 a 35 cm ya lo vigilan los IR).
+- Fallos encontrados y corregidos en el momento: lo que tocaba el recuadro de una persona se descartaba como «sus
+  pies» aunque estuviera delante (ahora solo si apoya a la misma altura que ella), y al ampliar un objeto con la
+  caja de YOLO se actualizaba el alto pero no el ancho.
+- Limitación vista: si una persona está tapada por abajo (sentada detrás de algo), su distancia sale mal (11 m),
+  porque se calcula por donde apoya.
