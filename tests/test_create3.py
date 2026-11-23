@@ -9,10 +9,29 @@ from robot import create3
 from robot.create3 import CALIBRACION_IR, ConexionPerdida, RobotCreate3, lectura_a_cm
 
 
-class SDKDePrueba:
-    """Imita los métodos de irobot_edu_sdk.robots.Create3 que usa el adaptador y apunta las llamadas."""
+class RelojFalso:
+    """Reloj que solo avanza cuando el adaptador duerme: las pruebas de giros no esperan de verdad."""
 
     def __init__(self):
+        self.t = 0.0
+
+    def __call__(self):
+        return self.t
+
+    async def dormir(self, segundos):
+        self.t += segundos
+
+
+class SDKDePrueba:
+    """Imita los métodos de irobot_edu_sdk.robots.Create3 que usa el adaptador y apunta las llamadas.
+
+    Si tiene reloj, mueve la pose con las velocidades de las ruedas, como la odometría del robot.
+    """
+
+    def __init__(self):
+        self.reloj = None
+        self.velocidad = (0.0, 0.0)
+        self._t = 0.0
         self.llamadas = []
         self.eventos = {}
         self.pose = SimpleNamespace(x=10.0, y=-5.0, heading=90.0)
@@ -27,15 +46,29 @@ class SDKDePrueba:
     def when_cliff_sensor(self, condicion, funcion):
         self.eventos["precipicio"] = funcion
 
+    def _integrar(self):
+        if self.reloj is None:
+            return
+        t = self.reloj()
+        dt, self._t = t - self._t, t
+        izquierda, derecha = self.velocidad
+        v = (izquierda + derecha) / 2
+        self.pose.heading += math.degrees((derecha - izquierda) / config.DISTANCIA_ENTRE_RUEDAS_CM) * dt
+        self.pose.x += v * dt * math.cos(math.radians(self.pose.heading))
+        self.pose.y += v * dt * math.sin(math.radians(self.pose.heading))
+
     async def get_position(self):
         if self.respuestas_pose is not None:
             return self.respuestas_pose.pop(0) if self.respuestas_pose else None
+        self._integrar()
         return self.pose
 
     async def get_ir_proximity(self):
         return SimpleNamespace(sensors=self.ir)
 
     async def set_wheel_speeds(self, izquierda, derecha):
+        self._integrar()
+        self.velocidad = (izquierda, derecha)
         self.llamadas.append(("ruedas", round(izquierda, 2), round(derecha, 2)))
 
     async def turn_left(self, grados):
@@ -83,17 +116,38 @@ class AdaptadorCreate3(unittest.TestCase):
         self.sdk = SDKDePrueba()
         self.robot = RobotCreate3(self.sdk)
 
-    def test_velocidades_a_ruedas(self):
+    def _con_reloj(self):
+        reloj = RelojFalso()
+        self.robot.reloj, self.robot.dormir, self.sdk.reloj = reloj, reloj.dormir, reloj
+        return reloj
+
+    def test_velocidades_a_ruedas_con_arranque_suave(self):
+        reloj = self._con_reloj()
         ejecutar(self.robot.velocidades(20.0, 90.0))
+        self.assertEqual(self.sdk.llamadas[-1], ("ruedas", 0.0, 0.0))
+        reloj.t += 0.1
+        ejecutar(self.robot.velocidades(20.0, 90.0))
+        self.assertAlmostEqual(self.robot._v, config.ACELERACION_MAX_CM_S2 * 0.1)
+        for _ in range(20):
+            reloj.t += 0.1
+            ejecutar(self.robot.velocidades(20.0, 90.0))
         b = config.DISTANCIA_ENTRE_RUEDAS_CM
         esperado = math.radians(90.0) * b / 2
         self.assertEqual(self.sdk.llamadas[-1], ("ruedas", round(20 - esperado, 2), round(20 + esperado, 2)))
+        ejecutar(self.robot.parar())
+        self.assertEqual(self.sdk.llamadas[-1], ("ruedas", 0.0, 0.0))
 
-    def test_giros_y_avance(self):
+    def test_giros_y_avance_con_la_odometria(self):
+        self._con_reloj()
         ejecutar(self.robot.girar(45))
+        self.assertAlmostEqual(self.sdk.pose.heading, 135.0, delta=2.5)
         ejecutar(self.robot.girar(-30))
+        self.assertAlmostEqual(self.sdk.pose.heading, 105.0, delta=2.5)
+        x, y = self.sdk.pose.x, self.sdk.pose.y
         ejecutar(self.robot.avanzar(-10))
-        self.assertEqual(self.sdk.llamadas, [("izquierda", 45), ("derecha", 30), ("mover", -10)])
+        self.assertAlmostEqual(math.hypot(self.sdk.pose.x - x, self.sdk.pose.y - y), 10.0, delta=1.5)
+        self.assertFalse([c for c in self.sdk.llamadas if c[0] in ("izquierda", "derecha", "mover")])
+        self.assertEqual(self.sdk.llamadas[-1], ("ruedas", 0.0, 0.0))
 
     def test_pose(self):
         pose = ejecutar(self.robot.leer_pose())

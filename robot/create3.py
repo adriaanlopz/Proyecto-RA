@@ -2,11 +2,17 @@
 
 Usa las mismas llamadas que la Lab 02 (set_wheel_speeds, get_position, get_ir_proximity...) y su
 calibración de los sensores IR.
+
+Los giros y los avances no usan turn_left ni move del SDK, que van a la velocidad interna del robot: se hacen con
+las ruedas y la odometría, despacio y con arranques suaves, para que el portátil de encima no resbale. Acelerar es
+progresivo; frenar, inmediato.
 """
 import asyncio
 import math
+import time
 
 import config
+from nucleo.geometria import normalizar_angulo
 from nucleo.tipos import Pose
 from robot.base import COLORES, Robot
 
@@ -51,11 +57,16 @@ class RobotCreate3(Robot):
     def __init__(self, sdk):
         super().__init__()
         self.sdk = sdk
+        self.reloj = time.monotonic
+        self.dormir = asyncio.sleep
+        self._v = self._w = 0.0
+        self._ultimo_mando = None
         sdk.when_bumped([True, True], self._al_chocar)
         sdk.when_cliff_sensor([True], self._al_levantar)
 
     async def _al_chocar(self, _robot):
         self.choque = True
+        self._v = self._w = 0.0
         await self.sdk.set_wheel_speeds(0, 0)
 
     async def _al_levantar(self, _robot):
@@ -84,19 +95,76 @@ class RobotCreate3(Robot):
         ir = await self._pedir(self.sdk.get_ir_proximity, "sensores IR")
         return [ir.sensors[i] for i, *_ in CALIBRACION_IR]
 
+    @staticmethod
+    def _rampa(objetivo, actual, cambio_maximo):
+        """Frenar o parar es inmediato; acelerar o cambiar de sentido, como mucho cambio_maximo."""
+        if objetivo * actual >= 0 and abs(objetivo) <= abs(actual):
+            return objetivo
+        return actual + max(-cambio_maximo, min(cambio_maximo, objetivo - actual))
+
     async def velocidades(self, v, w):
-        w_rad = math.radians(w)
+        """v en cm/s y w en grados/s (positivo a la izquierda), con la aceleración limitada."""
+        ahora = self.reloj()
+        dt = 0.0 if self._ultimo_mando is None else min(0.5, max(0.0, ahora - self._ultimo_mando))
+        self._ultimo_mando = ahora
+        self._v = self._rampa(v, self._v, config.ACELERACION_MAX_CM_S2 * dt)
+        self._w = self._rampa(w, self._w, config.ACELERACION_GIRO_MAX_GRADOS_S2 * dt)
+        w_rad = math.radians(self._w)
         b = config.DISTANCIA_ENTRE_RUEDAS_CM
-        await self.sdk.set_wheel_speeds(v - w_rad * b / 2, v + w_rad * b / 2)
+        await self.sdk.set_wheel_speeds(self._v - w_rad * b / 2, self._v + w_rad * b / 2)
 
     async def girar(self, grados):
-        if grados >= 0:
-            await self.sdk.turn_left(grados)
-        else:
-            await self.sdk.turn_right(-grados)
+        """Gira en el sitio (positivo a la izquierda) midiendo con la odometría y frenando al acercarse."""
+        if abs(grados) < 0.5:
+            return
+        hecho = await self._girar_tramo(grados, config.VELOCIDAD_GIRO_SUAVE_GRADOS_S)
+        error = grados - hecho
+        if abs(error) > 2.0:
+            await self._girar_tramo(error, 10.0)
+
+    async def _girar_tramo(self, grados, velocidad_max):
+        """Gira y devuelve lo girado de verdad, contando lo que se pasa al frenar.
+
+        Por Bluetooth, la pose llega con retraso: se frena antes, lo que se giraría durante una vuelta del bucle.
+        """
+        sentido = 1.0 if grados > 0 else -1.0
+        anterior = (await self.leer_pose()).theta
+        girado, ultimo = 0.0, self.reloj()
+        limite = ultimo + 4.0 + 2.0 * abs(grados) / velocidad_max
+        while self.reloj() < limite:
+            theta = (await self.leer_pose()).theta
+            ahora = self.reloj()
+            ciclo, ultimo = ahora - ultimo, ahora
+            girado += sentido * normalizar_angulo(theta - anterior)
+            anterior = theta
+            falta = abs(grados) - girado
+            if falta <= config.TOLERANCIA_GIRO_GRADOS + abs(self._w) * ciclo:
+                break
+            await self.velocidades(0.0, sentido * max(5.0, min(velocidad_max, 1.5 * falta)))
+            await self.dormir(0.02)
+        await self.parar()
+        await self.dormir(0.3)
+        theta = (await self.leer_pose()).theta
+        return sentido * girado + normalizar_angulo(theta - anterior)
 
     async def avanzar(self, cm):
-        await self.sdk.move(cm)
+        """Avanza en línea recta (o retrocede si cm < 0) midiendo con la odometría y frenando al llegar."""
+        if abs(cm) < 0.5:
+            return
+        sentido = 1.0 if cm > 0 else -1.0
+        inicio = await self.leer_pose()
+        ultimo = self.reloj()
+        limite = ultimo + 4.0 + 2.0 * abs(cm) / config.VELOCIDAD_RONDA_CM_S
+        while self.reloj() < limite:
+            pose = await self.leer_pose()
+            ahora = self.reloj()
+            ciclo, ultimo = ahora - ultimo, ahora
+            falta = abs(cm) - math.hypot(pose.x - inicio.x, pose.y - inicio.y)
+            if falta <= 1.0 + abs(self._v) * ciclo or (self.choque and sentido > 0):
+                break
+            await self.velocidades(sentido * max(3.0, min(config.VELOCIDAD_RONDA_CM_S, 1.2 * falta)), 0.0)
+            await self.dormir(0.02)
+        await self.parar()
 
     async def esperar(self, segundos):
         await self.sdk.wait(segundos)
