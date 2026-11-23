@@ -4,8 +4,8 @@ Usa las mismas llamadas que la Lab 02 (set_wheel_speeds, get_position, get_ir_pr
 calibración de los sensores IR.
 
 Los giros y los avances no usan turn_left ni move del SDK, que van a la velocidad interna del robot: se hacen con
-las ruedas y la odometría, despacio y con arranques suaves, para que el portátil de encima no resbale. Acelerar es
-progresivo; frenar, inmediato.
+las ruedas y la odometría, despacio y con arranques y frenadas suaves, para que el portátil de encima no resbale ni
+tiemble la pantalla. Solo es inmediata la parada (parar): choques, final de cada movimiento y órdenes.
 """
 import asyncio
 import math
@@ -96,19 +96,25 @@ class RobotCreate3(Robot):
         return [ir.sensors[i] for i, *_ in CALIBRACION_IR]
 
     @staticmethod
-    def _rampa(objetivo, actual, cambio_maximo):
-        """Frenar o parar es inmediato; acelerar o cambiar de sentido, como mucho cambio_maximo."""
-        if objetivo * actual >= 0 and abs(objetivo) <= abs(actual):
-            return objetivo
-        return actual + max(-cambio_maximo, min(cambio_maximo, objetivo - actual))
+    def _rampa(objetivo, actual, subir, bajar):
+        """Acercarse a la velocidad objetivo cambiando como mucho `subir` al acelerar y `bajar` al frenar."""
+        limite = bajar if objetivo * actual >= 0 and abs(objetivo) <= abs(actual) else subir
+        return actual + max(-limite, min(limite, objetivo - actual))
+
+    async def parar(self):
+        """Parada inmediata, sin rampa."""
+        self._v = self._w = 0.0
+        self._ultimo_mando = self.reloj()
+        await self.sdk.set_wheel_speeds(0, 0)
 
     async def velocidades(self, v, w):
         """v en cm/s y w en grados/s (positivo a la izquierda), con la aceleración limitada."""
         ahora = self.reloj()
         dt = 0.0 if self._ultimo_mando is None else min(0.5, max(0.0, ahora - self._ultimo_mando))
         self._ultimo_mando = ahora
-        self._v = self._rampa(v, self._v, config.ACELERACION_MAX_CM_S2 * dt)
-        self._w = self._rampa(w, self._w, config.ACELERACION_GIRO_MAX_GRADOS_S2 * dt)
+        self._v = self._rampa(v, self._v, config.ACELERACION_MAX_CM_S2 * dt, config.DECELERACION_MAX_CM_S2 * dt)
+        self._w = self._rampa(w, self._w, config.ACELERACION_GIRO_MAX_GRADOS_S2 * dt,
+                              config.DECELERACION_GIRO_MAX_GRADOS_S2 * dt)
         w_rad = math.radians(self._w)
         b = config.DISTANCIA_ENTRE_RUEDAS_CM
         await self.sdk.set_wheel_speeds(self._v - w_rad * b / 2, self._v + w_rad * b / 2)

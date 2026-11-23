@@ -23,6 +23,9 @@ ARGS = argumentos()
 
 
 async def prueba(robot):
+    if await robot.acoplado():
+        print("Está en la base: salgo primero.")
+        await robot.desacoplar()
     inicio = await robot.leer_pose()
     await robot.avanzar(ARGS.distancia)
     await robot.esperar(0.5)

@@ -128,12 +128,15 @@ class AdaptadorCreate3(unittest.TestCase):
         reloj.t += 0.1
         ejecutar(self.robot.velocidades(20.0, 90.0))
         self.assertAlmostEqual(self.robot._v, config.ACELERACION_MAX_CM_S2 * 0.1)
-        for _ in range(20):
+        for _ in range(40):
             reloj.t += 0.1
             ejecutar(self.robot.velocidades(20.0, 90.0))
         b = config.DISTANCIA_ENTRE_RUEDAS_CM
         esperado = math.radians(90.0) * b / 2
         self.assertEqual(self.sdk.llamadas[-1], ("ruedas", round(20 - esperado, 2), round(20 + esperado, 2)))
+        reloj.t += 0.1
+        ejecutar(self.robot.velocidades(0.0, 0.0))
+        self.assertAlmostEqual(self.robot._v, 20.0 - config.DECELERACION_MAX_CM_S2 * 0.1)
         ejecutar(self.robot.parar())
         self.assertEqual(self.sdk.llamadas[-1], ("ruedas", 0.0, 0.0))
 
