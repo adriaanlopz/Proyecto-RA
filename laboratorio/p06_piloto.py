@@ -8,7 +8,7 @@ decir «bloqueado».
 """
 import argparse
 
-from laboratorio.comun import con_robot
+from laboratorio.comun import con_robot, modo_sin_portatil
 from mapa.localizador import Localizador
 from nucleo.tipos import Pose
 from robot import piloto
@@ -18,6 +18,7 @@ def argumentos():
     p = argparse.ArgumentParser()
     p.add_argument("--x", type=float, default=150.0)
     p.add_argument("--y", type=float, default=0.0)
+    p.add_argument("--sin-portatil", action="store_true", help="robot solo: más rápido y con menos margen")
     return p.parse_args()
 
 
@@ -42,4 +43,6 @@ async def prueba(robot):
 
 
 if __name__ == "__main__":
+    if ARGS.sin_portatil:
+        modo_sin_portatil()
     con_robot(prueba)

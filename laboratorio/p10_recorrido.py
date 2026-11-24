@@ -6,6 +6,7 @@ la base. Pasa por los puntos de la ruta, vuelve al punto de salida y se acopla.
 
     python -m laboratorio.p10_recorrido
     python -m laboratorio.p10_recorrido --sin-acoplar
+    python -m laboratorio.p10_recorrido --sin-portatil     el robot solo, más rápido y con menos margen
 """
 import argparse
 import csv
@@ -13,7 +14,7 @@ import json
 import time
 
 import config
-from laboratorio.comun import con_robot
+from laboratorio.comun import con_robot, modo_sin_portatil
 from laboratorio.plano_circuito import dibujar
 from mapa.localizador import Localizador
 from nucleo.tipos import Pose
@@ -23,6 +24,7 @@ from robot import piloto
 def argumentos():
     p = argparse.ArgumentParser()
     p.add_argument("--sin-acoplar", action="store_true", help="al terminar no vuelve a la base")
+    p.add_argument("--sin-portatil", action="store_true", help="robot solo: más rápido y con menos margen")
     return p.parse_args()
 
 
@@ -79,4 +81,6 @@ async def prueba(robot):
 
 
 if __name__ == "__main__":
+    if ARGS.sin_portatil:
+        modo_sin_portatil()
     con_robot(prueba)

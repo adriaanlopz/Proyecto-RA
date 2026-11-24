@@ -7,6 +7,22 @@ import sys
 import config
 
 
+def modo_sin_portatil():
+    """Para pruebas con el robot solo (el portátil en la mesa, por Bluetooth): más rápido y con menos margen.
+
+    Los márgenes grandes de config.py son por las esquinas del portátil; sin él, el robot solo mide 34 cm.
+    """
+    config.VELOCIDAD_RONDA_CM_S = 20.0
+    config.VELOCIDAD_GIRO_SUAVE_GRADOS_S = 45.0
+    config.ACELERACION_MAX_CM_S2 = 25.0
+    config.ACELERACION_GIRO_MAX_GRADOS_S2 = 120.0
+    config.D_PARADA_CM = 12.0
+    config.D_FRENADA_CM = 30.0
+    config.GIRO_EXTRA_RODEO_GRADOS = 10.0
+    config.PASO_RODEO_CM = 35.0
+    print("Modo sin portátil: 20 cm/s, parada a 12 cm y frenada a 30 cm.")
+
+
 def preparar_consola():
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
