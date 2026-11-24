@@ -33,6 +33,9 @@ ARGS = argumentos()
 
 async def prueba(robot):
     museo = json.loads(config.FICHERO_MUSEO.read_text(encoding="utf-8"))
+    if not museo.get("ruta_prueba"):
+        print("museo.json no tiene «ruta_prueba»: no hay recorrido que hacer.")
+        return
     ruta = [tuple(p) for p in museo["ruta_prueba"]]
     print(f"Batería: {await robot.bateria()} %")
     if await robot.acoplado():

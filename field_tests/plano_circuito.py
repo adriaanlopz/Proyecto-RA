@@ -18,7 +18,7 @@ import config
 BALDOSA_CM = 60.0
 
 
-def dibujar(museo, salida, camino=None, titulo="Circuito de demostración"):
+def dibujar(museo, salida, camino=None, titulo="Circuito de demostración", puntos=None):
     x0 = min(min(p[0], p[2]) for p in museo["paredes"]) - 30
     x1 = max(max(p[0], p[2]) for p in museo["paredes"]) + 30
     y0 = min(min(p[1], p[3]) for p in museo["paredes"]) - 30
@@ -43,8 +43,8 @@ def dibujar(museo, salida, camino=None, titulo="Circuito de demostración"):
         ax.plot([xa, xb], [ya, yb], color="#8a5a2b", lw=4, solid_capstyle="round", zorder=3)
     if "base" in museo:
         bx, by = museo["base"]
-        ax.add_patch(plt.Rectangle((bx - 10, by - 15), 10, 30, color="#222", zorder=4))
-        ax.text(bx - 14, by, "base", ha="right", va="center", fontsize=9, zorder=5)
+        ax.add_patch(plt.Rectangle((bx, by - 15), 10, 30, color="#222", zorder=4))
+        ax.text(bx + 14, by + 20, "base", ha="left", va="center", fontsize=9, zorder=5)
     for obstaculo in museo.get("obstaculos", []):
         ax.add_patch(plt.Circle((obstaculo["x"], obstaculo["y"]), obstaculo["radio"], color="#3b82f6", zorder=4))
         ax.text(obstaculo["x"], obstaculo["y"] + obstaculo["radio"] + 6, obstaculo["nombre"], ha="center", fontsize=8,
@@ -56,6 +56,9 @@ def dibujar(museo, salida, camino=None, titulo="Circuito de demostración"):
         for n, (x, y) in enumerate(ruta[:4], start=1):
             ax.scatter([x], [y], s=60, color="#f97316", zorder=6)
             ax.text(x + 6, y + 6, f"P{n}", fontsize=9, color="#c2410c", zorder=6)
+    if puntos:
+        px, py = zip(*puntos)
+        ax.scatter(px, py, s=4, color="#dc2626", alpha=0.5, zorder=4, label="pared vista por los IR")
     if camino:
         cx, cy = zip(*camino)
         ax.plot(cx, cy, color="#2563eb", lw=2, zorder=5, label="camino del robot (odometría)")
@@ -64,7 +67,7 @@ def dibujar(museo, salida, camino=None, titulo="Circuito de demostración"):
     ax.set_ylim(y0, y1)
     ax.set_aspect("equal")
     ax.set_xlabel("x (cm)")
-    ax.set_ylabel("y (cm) · hacia la pared de madera")
+    ax.set_ylabel("y (cm)")
     ax.set_title(f"{titulo} · cuadrícula = baldosas de 60 cm", fontsize=11)
     ax.legend(loc="upper left", fontsize=8, framealpha=0.9)
     fig.tight_layout()

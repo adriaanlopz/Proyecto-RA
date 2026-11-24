@@ -71,6 +71,18 @@ las paredes, medidas en cm desde la base, se escriben en `museo.json`.
 
 El visor 3D se abre en `http://localhost:8000`, o en `http://<ip del portátil>:8000` desde otro dispositivo de la misma red.
 
+## Herramientas para el circuito real (24/11/2026)
+
+Con el robot solo (el portátil en la mesa, por Bluetooth). Estado detallado en `CLAUDE.md` y `resultados.md`.
+
+| Herramienta | Comando | Estado |
+|---|---|---|
+| Plano del circuito | `python -m field_tests.plano_circuito` | ✅ Dibuja `museo.json` sobre la cuadrícula de baldosas |
+| **P12 ruta guiada** | `python -m field_tests.p12_ruta_guiada [--tramo todo/dinosaurios/davinci/davinci-aqui]` | ✅ dinosaurios · 🟡 Da Vinci. Girar 90° y recto hasta pared, cuadrándose con cada pared |
+| P11 mapa con los IR | `python -m field_tests.p11_mapa_ir` | 🟡 Rebota y marca paredes; va en zigzag |
+| P10 ruta por coordenadas | `python -m field_tests.p10_recorrido --sin-portatil` | ❌ Necesita un plano exacto |
+| Vista en directo | La abren solas P11 y P12 | ✅ Ventana y `http://<ip del portátil>:8001` para el equipo |
+
 ## Hoja de resultados
 
 Copiar esta tabla en un documento compartido y rellenarla en cada sesión: es la base del apartado de resultados del informe.

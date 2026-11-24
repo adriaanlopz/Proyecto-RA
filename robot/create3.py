@@ -192,9 +192,15 @@ class RobotCreate3(Robot):
         return bool(valores) and valores.get("contacts", 0) != 0
 
     async def desacoplar(self):
-        """Solo pide salir de la base si está acoplado: si no, el SDK esperaría 30 s una respuesta."""
+        """Solo pide salir de la base si está acoplado: si no, el SDK esperaría 30 s una respuesta.
+
+        Con tiempo límite: alguna vez la orden del SDK no termina nunca y deja el programa colgado.
+        """
         if await self.acoplado():
-            await self.sdk.undock()
+            try:
+                await asyncio.wait_for(self.sdk.undock(), 45.0)
+            except asyncio.TimeoutError:
+                print("[Robot] La salida de la base no ha respondido en 45 s: sigo.")
 
     async def luz(self, estado, parpadeo=False):
         r, g, b = COLORES.get(estado, COLORES["ronda"])
