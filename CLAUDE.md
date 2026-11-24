@@ -95,6 +95,21 @@ pared exterior de cartón.
    listas `DA_VINCI` y `VUELTA_BASE` de `laboratorio/p12_ruta_guiada.py`; el detalle de cada intento, en
    `laboratorio/resultados.md` («Sesión 5»).
 
+## Errores conocidos (24/11)
+
+| Error | Dónde | Estado / qué hacer |
+|---|---|---|
+| En el pasillo de entrada a Da Vinci va demasiado pegado a la pared exterior de cartón | P12, `acercarse(8)` antes de bajar | ❌ Abierto, **prioridad 1**. Centrarlo midiendo los dos lados con los IR |
+| No se acopla si llega a la base cerca (40-60 cm) y de lado; la orden del robot retrocede y se rinde | Final de la vuelta | 🟡 Arreglo subido sin probar: punto de espera a 1,5 m y 3 reintentos alejándose 30 cm |
+| La odometría acumula 20-50 cm y varios grados en el recorrido completo | Todo el recorrido | 🟡 Se compensa cuadrándose con las paredes y con márgenes; no hay corrección absoluta hasta poner las marcas ArUco |
+| Los IR casi no ven el cubo de agua (plástico azul brillante) ni miden bien la pared del aula (madera brillante) | Cubo (95, 50) y pared de arriba | 🟡 El cubo está en `museo.json` y la ruta lo evita; en la pared del aula se toca a propósito y se retrocede |
+| El piloto falla en pasillos de 44-50 cm (a veces «bloqueado» o roce suave) | `robot/piloto.py`, solo visto en el simulador | 🟡 Abierto |
+| P11 no entra en las salas: rebota en el centro de la sala principal | `laboratorio/p11_mapa_ir.py` | 🟡 Usar P12 para mapear |
+| P11 y P12 se cortan con un error de `imshow` | Carpetas con tildes o «º» | ✅ Lanzar con `--sin-ventana` |
+| Si P12 no empieza acoplado, todo el plano queda girado y va a la sala equivocada | Arranque de P12 | ✅ Empezar siempre acoplado |
+| Al cerrar el programa con el robot en marcha puede seguir moviéndose unos segundos | Cualquier prueba | ✅ Levantar el robot para pararlo (se para solo) |
+| La pared de arriba está más lejos que en el plano (tocada en y ≈ 99-115 frente a 102) | `museo.json` | 🟡 Sin corregir en el plano: medirla con cinta |
+
 ## Origen y ejes del plano
 
 Origen (0, 0): el robot recién salido de la base, mirando hacia la sala (eje x). El eje y positivo va hacia la pared de
