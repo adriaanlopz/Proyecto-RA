@@ -27,7 +27,7 @@ from vision import vision
 from vision.detector import DetectorObjetos
 from vision.movimiento import DetectorMovimiento
 from vision.overlay import AMBAR, NEGRO, ROJO, Lienzo, caja_deteccion, marco_vigilancia
-from vision.percepcion import analizar_escena, crear_detector_suelo, dibujar_objetos, etiqueta
+from vision.percepcion import analizar_escena, aprender_suelo, crear_detector_suelo, dibujar_objetos, etiqueta
 
 VERDE = (90, 200, 90)
 
@@ -41,10 +41,11 @@ def en_suelo(objeto):
 class MiniRonda:
     """Compara lo que se ve con lo memorizado por su sitio en el suelo, como hace la ronda con el mapa."""
 
-    def __init__(self, radio=25.0, confirmar=3, ausente=10, pausa_persecucion=6.0):
+    def __init__(self, radio=25.0, confirmar=6, ausente=15, pausa_persecucion=6.0):
         self.radio, self.confirmar, self.ausente = radio, confirmar, ausente
         self.pausa_persecucion = pausa_persecucion
         self.referencia = None
+        self.pendiente = False
         self.candidatos = []
         self.en_pantalla = []
         self.ultima_persecucion = -1e9
@@ -61,15 +62,19 @@ class MiniRonda:
         """(nuevos que avisar, obras que avisar que faltan, intruso que avisar, intruso a la vista).
 
         El intruso se avisa como mucho una vez cada pausa_persecucion segundos; los nuevos y lo que falta, una vez.
+        Mientras hay alguien o algo moviéndose delante no se compara: tapa lo que hay detrás y sus piernas parecerían
+        objetos nuevos.
         """
         visible = next((o for o in objetos if o.clase in config.CLASES_INTRUSO or o.en_movimiento), None)
         intruso = None
         if visible and ahora - self.ultima_persecucion > self.pausa_persecucion:
             self.ultima_persecucion = ahora
             intruso = visible
-        self.en_pantalla = []
         if self.referencia is None:
             return [], [], intruso, visible
+        if visible:
+            return [], [], intruso, visible
+        self.en_pantalla = []
         quietos = [o for o in objetos if o.clase == config.CLASE_OBJETO and o.distancia and not o.en_movimiento]
         avisar = []
         for objeto in quietos:
@@ -91,9 +96,7 @@ class MiniRonda:
         for r in self.referencia:
             visto = any(self._cerca(en_suelo(o), r["punto"]) for o in quietos)
             r["sin_ver"] = 0 if visto else r["sin_ver"] + 1
-            if visto:
-                r["avisada"] = False
-            elif r["sin_ver"] >= self.ausente and not r["avisada"]:
+            if r["sin_ver"] >= self.ausente and not r["avisada"]:
                 r["avisada"] = True
                 faltan.append(r)
         return avisar, faltan, intruso, visible
@@ -150,6 +153,7 @@ def main():
     p.add_argument("--inclinacion", type=float, default=config.CAMARA_INCLINACION_GRADOS, help="grados hacia abajo")
     p.add_argument("--captura", type=int, default=0, help="número de fotos sin ventana (0 = ventana en directo)")
     p.add_argument("--intervalo", type=float, default=1.5, help="segundos entre fotos en modo captura")
+    p.add_argument("--mascara", action="store_true", help="empieza enseñando el suelo detectado en verde")
     args = p.parse_args()
     cfg = vision.cargar_config()
     calibracion = vision.cargar_calibracion(vision.CARPETA / cfg["calibracion"])
@@ -159,7 +163,8 @@ def main():
     suelo = crear_detector_suelo()
     movimiento = DetectorMovimiento(area_minima=config.AREA_MIN_MOVIMIENTO_PX)
     ronda = MiniRonda()
-    ver_suelo = False
+    ver_suelo = args.mascara
+    avisado_suelo = False
     print("Deja libre el suelo de delante: aprendiendo su color... R memoriza · F suelo · M máscara · S guarda · Q sale")
     with vision.CamaraMovil(args.camara) as camara:
         numero, fotos = 0, 0
@@ -171,12 +176,21 @@ def main():
             alto, ancho = imagen.shape[:2]
             matriz, _ = (calibracion or vision.calibracion_aproximada(ancho, alto)).para(ancho, alto)
             parametros = (matriz[0, 0], matriz[1, 1], matriz[0, 2], matriz[1, 2], args.altura, args.inclinacion)
+            detecciones = detector.detectar(imagen)
             if suelo.modelo.fotos < config.FOTOS_APRENDER_SUELO:
-                suelo.modelo.aprender(imagen)
-                if suelo.modelo.fotos == config.FOTOS_APRENDER_SUELO:
-                    print("Suelo aprendido. Pulsa R cuando esté todo colocado (primera ronda).")
-            objetos = analizar_escena(imagen, *parametros[:4], detector, suelo, movimiento, args.altura, args.inclinacion)
+                if aprender_suelo(suelo, imagen, detecciones):
+                    if suelo.modelo.fotos == config.FOTOS_APRENDER_SUELO:
+                        print("Suelo aprendido. Pulsa R cuando esté todo colocado (primera ronda).")
+                elif not avisado_suelo:
+                    avisado_suelo = True
+                    print("Hay alguien justo delante: espero a que se aparte para aprender el suelo.")
+            objetos = analizar_escena(imagen, *parametros[:4], detector, suelo, movimiento, args.altura, args.inclinacion,
+                                      detecciones=detecciones)
             avisar, faltan, intruso, visible = ronda.comparar(objetos, time.monotonic())
+            if ronda.pendiente and not visible:
+                ronda.pendiente = False
+                ronda.memorizar(objetos)
+                print(f"Memorizados {len(ronda.referencia)} objetos: lo que aparezca a partir de ahora es NUEVO.")
             if visible:
                 estado = f"PERSECUCIÓN · {describir(visible.clase, en_movimiento=visible.clase == config.CLASE_OBJETO)}"
             elif ronda.referencia is None:
@@ -216,10 +230,11 @@ def main():
             if tecla == ord("q"):
                 break
             if tecla == ord("r"):
-                ronda.memorizar(objetos)
-                print(f"Memorizados {len(ronda.referencia)} objetos: lo que aparezca a partir de ahora es NUEVO.")
+                ronda.pendiente = True
+                print("Memorizo en cuanto no haya nadie moviéndose delante...")
             elif tecla == ord("f"):
                 suelo.modelo.olvidar()
+                avisado_suelo = False
                 print("Aprendiendo otra vez el suelo: deja libre la parte de abajo de la imagen.")
             elif tecla == ord("m"):
                 ver_suelo = not ver_suelo

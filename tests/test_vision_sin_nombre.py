@@ -53,6 +53,15 @@ class Suelo(unittest.TestCase):
         self.assertEqual(self.detector.detectar(escena([], semilla=5), FX, FY, CX, CY, ALTURA), [])
         self.assertEqual(DetectorSuelo().detectar(escena([(150, 0, 30, 10, (40, 40, 200))]), FX, FY, CX, CY, ALTURA), [])
 
+    def test_la_pared_tapada_por_un_objeto_no_es_un_objeto(self):
+        detector = DetectorSuelo(alto_min_cm=5.0)
+        detector.modelo.aprender(escena([]))
+        pared = (230, 0, 400, 30, (200, 210, 215))
+        rodapie = (180, -60, 40, 2, (60, 60, 60))
+        bultos = detector.detectar(escena([pared, rodapie, (150, 0, 30, 25, (40, 40, 200))]), FX, FY, CX, CY, ALTURA)
+        self.assertEqual(len(bultos), 1)
+        self.assertAlmostEqual(bultos[0].adelante, 150, delta=8)
+
     def test_ignora_lo_cortado_por_el_borde(self):
         self.assertEqual(self.detector.detectar(escena([(150, 85, 40, 10, (40, 40, 200))]), FX, FY, CX, CY, ALTURA), [])
 

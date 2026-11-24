@@ -97,3 +97,70 @@ Lecciones: el tablero tiene que verse entero, a 50-80 cm y quieto; si está dema
   caja de YOLO se actualizaba el alto pero no el ancho.
 - Limitación vista: si una persona está tapada por abajo (sentada detrás de algo), su distancia sale mal (11 m),
   porque se calcula por donde apoya.
+
+### P04 · Mini ronda (cámara quieta en el suelo)
+
+Primeros intentos en una zona con sillas, y lo que se corrigió en cada uno:
+
+| Problema | Causa | Arreglo |
+|---|---|---|
+| No veía la mochila | Al aprender el suelo había piernas en la franja de abajo: sus colores pasaron por suelo | No aprende el suelo mientras una persona tapa esa franja |
+| La caja de cartón no se veía | El cartón tiene casi el color del suelo de madera | Limitación: las obras, de un color distinto al suelo |
+| Faltas falsas en ruedas y patas de sillas | Trozos de 5 cm que aparecen y desaparecen | Se ignora lo de menos de 10 cm de ancho |
+| Avisos falsos al pasar por delante | La persona tapa lo de detrás y sus piernas parecen objetos | No se compara mientras algo se mueve delante |
+| Faltas repetidas | Se avisaba otra vez cada vez que volvía a verse | Cada falta se avisa una vez |
+| R memorizaba 0 objetos | Se pulsaba con la persona delante | R espera a que no haya nadie moviéndose |
+| La base de la pared, cortada por la mochila, salía como dos objetos | Cada trozo parecía un objeto | Se ignora lo tapado por algo más cercano y lo de menos de 5 cm de alto; en la misión, también lo que está a menos de 15 cm de una pared de museo.json |
+
+Intento final, en una zona despejada (pared de madera, mochila negra y caja blanca):
+
+| Paso | Aviso | Correcto |
+|---|---|---|
+| R con la mochila colocada | Memoriza 1 objeto | Sí |
+| Quitar la mochila | FALTA: objeto de unos 65 cm de ancho que estaba a 1,6 m, de frente, con foto del hueco | Sí |
+| Poner la caja blanca | NUEVO: objeto de unos 43 × 50 cm a 1,4 m, de frente, con foto | Sí |
+| Pasar andando | PERSECUCIÓN | Sí |
+| Falsas alarmas | Ninguna | Sí |
+
+## 23/11/2026 · Sesión 3 · Navegación (empezada)
+
+### P06 · Piloto
+
+| Intento | Resultado |
+|---|---|
+| Sin obstáculo (1) | Ida a 145,2 cm (17 s) y vuelta a 4,9 cm (21,5 s): errores de 4,8 y 5,4 cm (objetivo < 8 cm) |
+| Sin obstáculo (2) | Ida a 147,0 cm (16,6 s) y vuelta a 5,0 cm (19,9 s) |
+| Con un cubo gris a unos 75 cm | **Mal**: llega al destino en línea recta (y = 0,1 cm) pero tarda 44 s, y en la vuelta se corta el Bluetooth. No rodea el cubo |
+
+Problemas encontrados:
+- Al volver al inicio quedaba mirando al revés, y la prueba siguiente salía en sentido contrario. Corregido: al final
+  gira hasta mirar como al empezar (sin probar todavía con el robot).
+- El Bluetooth se corta a menudo al empezar una prueba justo después de cerrar la anterior con Ctrl+C. Corregido:
+  cada prueba se desconecta del robot al acabar y se cierra sola. Aun así se cortó una vez a mitad de prueba.
+- **Pendiente:** el portátil es cuadrado y sobresale del robot redondo unos 5-10 cm por las esquinas. Hay que
+  aumentar las distancias de seguridad (parada, frenada, radio del robot y persecución).
+- **Pendiente:** revisar por qué no esquiva el cubo (los IR solo ven delante y el piloto parece frenar y esperar en
+  vez de rodearlo).
+
+## 24/11/2026 · Sesión 3 (continuación) · Esquivar obstáculos
+
+Cambios en el piloto:
+- Distancias de seguridad mayores por el portátil, que sobresale por las esquinas: parada a 20 cm (antes 12), frenada
+  a 35 cm (antes 30) y distancia mínima al perseguir a 80 cm (antes 70).
+- Rodeo: con un obstáculo justo delante, los campos de potencial se atascaban (atracción y repulsión se anulan). Ahora
+  el robot se para, gira hacia el lado más libre hasta dejar de verlo, gira 15° más y avanza 35 cm vigilando con los IR.
+- Con algo al lado y el frente libre, avanza despacio aunque la meta quede a más de 45°: así bordea el obstáculo en vez
+  de quedarse girando en el sitio.
+- Si se queda bloqueado a menos de 28 cm de la meta (por ejemplo, con una pared justo detrás), cuenta como llegado.
+
+Simulador: sin el rodeo se queda bloqueado delante del cubo; con él llega en 15 de 15 casos (obstáculo desplazado de
+−12 a +12 cm y de 12 a 20 cm de radio), sin chocar.
+
+| Prueba con el robot (cubo gris a unos 80 cm) | Resultado |
+|---|---|
+| Rodeo, primera versión (10° de más) | Lo rodea sin tocarlo, pero las esquinas del portátil pasan muy cerca. Se para a 15 cm de la meta, con una pared detrás |
+| Rodeo con 15° de más y avance al bordear | Choque: la esquina del portátil toca el cubo. El portátil estaba girado y descentrado sobre el robot y sobresalía más de 10 cm |
+
+Después del choque: margen mayor (parada a 25 cm, frenada a 40 cm, 25° de más al rodear y tramo de 45 cm) y el
+portátil tiene que ir **recto y centrado**, con la pantalla en el borde de atrás: así las esquinas sobresalen unos 5 cm
+y la cámara mira hacia donde avanza el robot. Sin probar todavía con el robot.

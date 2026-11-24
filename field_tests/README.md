@@ -57,7 +57,7 @@ coordenadas van en cm desde la base, y `--theta` es la dirección hacia la que m
 ## Sesión 4 · Misión completa en un museo pequeño
 
 Montaje mínimo: una sala con 3 o 4 marcas en las paredes y la marca 0 detrás de la base. Cada marca tiene que
-verse desde otra a menos de 3 m. Dos o tres «obras» en el suelo, lejos de los caminos entre marcas. Las salas y
+verse desde otra a menos de 3 m. Dos o tres «obras» en el suelo, lejos de los caminos entre marcas, a 50 cm o más de las paredes (lo que está pegado a una pared se toma por su base y no se vigila) y de un color distinto al del suelo (el cartón marrón claro no se ve en un suelo de madera). Al arrancar, 1 m de suelo libre delante del robot. Las salas y
 las paredes, medidas en cm desde la base, se escriben en `museo.json`.
 
 | Paso | Comando | Está bien si |

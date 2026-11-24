@@ -49,14 +49,30 @@ def _pies_de(caja_suelo, caja_persona):
 
 def crear_detector_suelo():
     return DetectorSuelo(ancho_min_cm=config.ANCHO_MIN_OBJETO_CM, ancho_max_cm=config.ANCHO_MAX_OBJETO_CM,
-                         alcance_cm=config.ALCANCE_OBJETOS_CM)
+                         alcance_cm=config.ALCANCE_OBJETOS_CM, alto_min_cm=config.ALTO_MIN_OBJETO_CM)
 
 
-def analizar_escena(imagen, fx, fy, cx, cy, detector, suelo, movimiento=None, altura_cm=None, inclinacion=None):
+def aprender_suelo(suelo, imagen, detecciones):
+    """Aprende el color del suelo con esta imagen si nadie tapa la franja de abajo. Devuelve True si ha aprendido.
+
+    Si hay una persona en esa franja, sus piernas pasarían por suelo y después no se vería nada de ese color.
+    """
+    alto, ancho = imagen.shape[:2]
+    modelo = suelo.modelo
+    franja = (ancho * modelo.margen_lateral, alto * (1 - modelo.franja), ancho * (1 - modelo.margen_lateral), alto)
+    if any(clase == "persona" and _solapan(caja, franja) for clase, _, caja in detecciones):
+        return False
+    modelo.aprender(imagen)
+    return True
+
+
+def analizar_escena(imagen, fx, fy, cx, cy, detector, suelo, movimiento=None, altura_cm=None, inclinacion=None,
+                    detecciones=None):
     """Objetos (ObjetoVisto) de una imagen: personas, objetos sin nombre con su tamaño y movimientos."""
     altura_cm = config.CAMARA_ALTURA_CM if altura_cm is None else altura_cm
     inclinacion = config.CAMARA_INCLINACION_GRADOS if inclinacion is None else inclinacion
-    detecciones = detector.detectar(imagen) if detector else []
+    if detecciones is None:
+        detecciones = detector.detectar(imagen) if detector else []
     personas = [(confianza, caja) for clase, confianza, caja in detecciones if clase == "persona"]
     otras = [caja for clase, _, caja in detecciones if clase != "persona"]
     cambios = movimiento.detectar(imagen) if movimiento else []
@@ -137,14 +153,15 @@ class PercepcionCamara:
         fx, fy, cx, cy = matriz[0, 0], matriz[1, 1], matriz[0, 2], matriz[1, 2]
         marcas = [MarcaVista(m.id, m.distancia, m.rumbo, m.giro, tuple(m.giros))
                   for m in vision.detectar_marcas(imagen, matriz, distorsion, config.LADO_MARCA_CM)]
+        detecciones = self.detector.detectar(imagen)
         if self.suelo.modelo.fotos < config.FOTOS_APRENDER_SUELO:
-            self.suelo.modelo.aprender(imagen)
-            if self.suelo.modelo.fotos == config.FOTOS_APRENDER_SUELO:
+            if aprender_suelo(self.suelo, imagen, detecciones) and \
+                    self.suelo.modelo.fotos == config.FOTOS_APRENDER_SUELO:
                 print("[Visión] Color del suelo aprendido.")
         if not quieto:
             self.movimiento.reiniciar()
         objetos = analizar_escena(imagen, fx, fy, cx, cy, self.detector, self.suelo,
-                                  self.movimiento if quieto else None)
+                                  self.movimiento if quieto else None, detecciones=detecciones)
         self.objetos = objetos
         return marcas, objetos
 

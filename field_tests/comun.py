@@ -1,5 +1,7 @@
 """Utilidades comunes de las pruebas de field_tests."""
+import asyncio
 import math
+import os
 import sys
 
 import config
@@ -28,7 +30,13 @@ def con_robot(prueba):
             print(f"\nError en la prueba: {error!r}")
         finally:
             await robot.parar()
-            print("\nPrueba terminada. Pulsa Ctrl+C para desconectar.")
+            print("\nPrueba terminada: me desconecto del robot.")
+            try:
+                await sdk.disconnect()
+                await asyncio.sleep(1.0)
+            except Exception:
+                pass
+            os._exit(0)
 
     print(f"Conectando con {config.NOMBRE_ROBOT}...")
     sdk.play()

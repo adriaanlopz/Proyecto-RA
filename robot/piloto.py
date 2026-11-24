@@ -1,8 +1,14 @@
 """Piloto reactivo: lleva al robot a un punto del mapa esquivando obstáculos con los IR.
 
 Es la idea de los campos de potencial de la Lab 01: una atracción hacia la meta (giro proporcional al error
-de rumbo) y una repulsión lateral de los sensores IR que ven algo cerca. Si hay un obstáculo justo delante,
-frena y, si no hay hueco, devuelve «bloqueado» para que el planificador busque otro camino.
+de rumbo) y una repulsión lateral de los sensores IR que ven algo cerca.
+
+Con un obstáculo justo delante, los campos de potencial se quedan atascados (la atracción y la repulsión se
+anulan). Por eso, en ese caso, el robot lo rodea: se para, gira hacia el lado más libre hasta dejar de verlo,
+avanza un tramo vigilando con los IR y vuelve a ir hacia la meta. Si después de varios intentos sigue sin pasar,
+devuelve «bloqueado» para que el planificador busque otro camino.
+
+Las distancias de seguridad tienen margen porque el portátil, cuadrado, sobresale por las esquinas del robot.
 """
 import math
 
@@ -34,13 +40,49 @@ def ley_de_control(pose, x, y, distancias_ir, v_max):
     delante = min(d for a, d in zip(ANGULOS_IR, distancias_ir) if abs(a) <= 25.0)
     v = v_max * max(0.0, math.cos(math.radians(error)))
     if abs(error) > 45.0:
-        v = 0.0
+        bordeando = any(d < config.D_FRENADA_CM for a, d in zip(ANGULOS_IR, distancias_ir) if abs(a) > 25.0)
+        v = 0.3 * v_max if bordeando and delante > config.D_FRENADA_CM else 0.0
     if delante < config.D_FRENADA_CM:
         frenada = (delante - config.D_PARADA_CM) / (config.D_FRENADA_CM - config.D_PARADA_CM)
         v *= max(0.0, min(1.0, frenada))
     restante = distancia(pose.x, pose.y, x, y)
     v = min(v, max(4.0, restante))
     return v, w, delante
+
+
+def _delante(distancias_ir):
+    return min(d for a, d in zip(ANGULOS_IR, distancias_ir) if abs(a) <= 25.0)
+
+
+def lado_libre(distancias_ir):
+    """+1 si hay más sitio a la izquierda y -1 si lo hay a la derecha, según los IR laterales."""
+    izquierda = sum(min(d, 60.0) for a, d in zip(ANGULOS_IR, distancias_ir) if a > 0)
+    derecha = sum(min(d, 60.0) for a, d in zip(ANGULOS_IR, distancias_ir) if a < 0)
+    return 1.0 if izquierda >= derecha else -1.0
+
+
+async def rodear(robot, distancias_ir):
+    """Esquiva un obstáculo que tiene justo delante. Devuelve True si ha conseguido apartarse de él."""
+    sentido = lado_libre(distancias_ir)
+    await robot.parar()
+    girado = 0.0
+    while _delante(await robot.leer_ir()) <= config.D_FRENADA_CM:
+        if girado >= config.GIRO_MAX_RODEO_GRADOS:
+            return False
+        await robot.girar(sentido * 15.0)
+        girado += 15.0
+    await robot.girar(sentido * config.GIRO_EXTRA_RODEO_GRADOS)
+    inicio = await robot.leer_pose()
+    while True:
+        pose = await robot.leer_pose()
+        if math.hypot(pose.x - inicio.x, pose.y - inicio.y) >= config.PASO_RODEO_CM:
+            break
+        if robot.choque or _delante(await robot.leer_ir()) <= config.D_PARADA_CM:
+            break
+        await robot.velocidades(config.VELOCIDAD_RONDA_CM_S, 0.0)
+        await robot.esperar(config.PERIODO_CONTROL_S)
+    await robot.parar()
+    return not robot.choque
 
 
 async def ir_a(robot, localizador, x, y, v_max=None, tolerancia=None, tiempo_max=None):
@@ -53,6 +95,7 @@ async def ir_a(robot, localizador, x, y, v_max=None, tolerancia=None, tiempo_max
     tiempo_max = tiempo_max or config.TIEMPO_MAX_TRAMO_S
     inicio = robot.ahora()
     parado_desde = None
+    rodeos = 0
     robot.limpiar_eventos()
     while True:
         if robot.orden == "base":
@@ -79,10 +122,20 @@ async def ir_a(robot, localizador, x, y, v_max=None, tolerancia=None, tiempo_max
             return TIEMPO
         ir = await robot.leer_ir()
         v, w, delante = ley_de_control(pose, x, y, ir, v_max)
+        if delante < config.D_FRENADA_CM and abs(rumbo_hacia(pose, x, y)) < 45.0 and \
+                distancia(pose.x, pose.y, x, y) > delante + 10.0 and rodeos < config.MAX_RODEOS:
+            rodeos += 1
+            if not await rodear(robot, ir):
+                await robot.parar()
+                return CHOQUE if robot.choque else BLOQUEADO
+            parado_desde = None
+            continue
         if delante <= config.D_PARADA_CM and abs(rumbo_hacia(pose, x, y)) < 60.0:
             parado_desde = parado_desde if parado_desde is not None else robot.ahora()
             if robot.ahora() - parado_desde > 3.0:
                 await robot.parar()
+                if distancia(pose.x, pose.y, x, y) <= config.D_PARADA_CM + tolerancia:
+                    return OK
                 return BLOQUEADO
         else:
             parado_desde = None
