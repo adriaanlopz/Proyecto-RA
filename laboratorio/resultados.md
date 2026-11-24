@@ -164,3 +164,62 @@ Simulador: sin el rodeo se queda bloqueado delante del cubo; con él llega en 15
 Después del choque: margen mayor (parada a 25 cm, frenada a 40 cm, 25° de más al rodear y tramo de 45 cm) y el
 portátil tiene que ir **recto y centrado**, con la pantalla en el borde de atrás: así las esquinas sobresalen unos 5 cm
 y la cámara mira hacia donde avanza el robot. Sin probar todavía con el robot.
+
+## 24/11/2026 · Sesión 4 · El circuito real (robot solo, sin el portátil encima)
+
+Circuito montado con paredes de cartón y cajas grandes en los extremos de las paredes. Planta en L según el dibujo de
+Adrián (`museo.json`, imagen en `imagenes/plano_circuito_actual.png`). Pruebas con el robot solo, controlado por
+Bluetooth desde el portátil en la mesa, en modo `--sin-portatil` (más rápido y con menos margen).
+
+### P10 · Ruta por puntos (odometría y piloto) · NO FUNCIONA en el circuito real
+
+| Intento | Resultado |
+|---|---|
+| Plano aproximado por fotos | Choca con paredes y con el cubo de agua: el plano no coincidía con el circuito |
+| Ruta que evita el cubo | Se bloquea en el lado de las mesas: había paredes que no estaban en el plano |
+
+Conclusión: ir a coordenadas fijas solo funciona si el plano es exacto y el punto de salida está bien colocado. Se
+sustituye por la ruta guiada (P12).
+
+### P11 · Mapa con los IR (rebote al estilo Roomba) · FUNCIONA, pero aporta poco
+
+- Primero seguía la pared por la izquierda: con sol, los IR daban lecturas falsas cerca de su alcance máximo (unos
+  28 cm) y el robot se quedaba girando en el sitio. Arreglo: solo se usan lecturas de 25 cm o menos.
+- Seguir la pared se queda dando vueltas alrededor de un obstáculo suelto (el cubo): se cambió a rebotar.
+- Con rebotes recorre la sala y marca paredes, pero en zigzag. Adrián prefiere la ruta guiada.
+- Un intento se colgó al salir de la base (el `undock` del SDK no respondía): ahora tiene un límite de 45 s.
+- Se ve en directo: ventana en el portátil y web en `http://<ip del portátil>:8001` (`laboratorio/en_directo.py`).
+
+### P12 · Ruta guiada (girar 90° y avanzar recto hasta notar pared) · FUNCIONA, Da Vinci EN DESARROLLO
+
+Órdenes de Adrián: salir de la base; derecha y recto hasta pared; izquierda y recto hasta pared (sala de los
+dinosaurios); volver por el mismo camino; recto hasta la pared de Da Vinci; izquierda, derecha y derecha, cada vez
+hasta pared (sala de Da Vinci). Frena a 6 cm/s al ver algo a 30 cm y para a 10 cm.
+
+| Tramo | Resultado real | Imagen |
+|---|---|---|
+| Base → sala de los dinosaurios | Bien: llega a (108, −140) cm | `imagenes/2026-11-24_ruta_guiada_completa.png` |
+| Vuelta al inicio por el mismo camino | Bien: queda a 4 cm del punto de salida | Ídem |
+| Recto hasta la pared de Da Vinci | Bien: la encuentra a 2,82 m (en el plano, 2,85) | Ídem |
+| Subir junto a esa pared | Choca enseguida con la caja del extremo de la pared | Ídem |
+| Desde la pared de Da Vinci, retrocediendo 40 cm antes de subir | Llega a (303, −40) según la odometría, pero **en la foto quedó fuera de la sala**, junto a la pared NIRYO. Por el camino rozó algo que sobresale de la pared de arriba hacia x = 310 | `imagenes/2026-11-24_ruta_guiada_da_vinci.png` |
+
+Mejora que sí funciona: **cuadrarse con la pared**. Al llegar a una pared gira poco a poco hasta que los IR de +25° y
+−25° miden lo mismo y corrige el rumbo al múltiplo de 90° más cercano (las paredes son rectas). En el robot corrigió
+9° y 6°; en el simulador, con el robot esquinado hasta 15°, entra en Da Vinci 6 de 6 veces.
+
+### Problemas del día y cómo se resolvieron
+
+| Problema | Solución |
+|---|---|
+| Choca con una caja a 20 cm/s | La frenada suave necesitaba unos 20 cm; en modo sin portátil la frenada es casi inmediata y va a 15 cm/s |
+| Bluetooth «Unreachable» después de cortar una prueba | Reiniciar el robot (botón central 10 s y volver a la base) |
+| Bluetooth perdido a mitad de prueba | El portátil estaba lejos: dejarlo cerca del centro del circuito |
+
+### Pendiente
+
+1. Saber por dónde se entra a la sala de Da Vinci y corregir esa zona del plano y la ruta.
+2. Centrar las salas: ir hasta la pared de cada lado y quedarse en el medio (los papeles del suelo marcan el centro).
+3. Pasar por detrás del cubo de agua como por un pasillo y entrar en las salas sin bloquearse.
+4. Que se separe unos 15 cm de la pared después de cuadrarse, para no rozar al avanzar paralelo a ella.
+5. Repetir todo con el portátil encima (más margen) y después las marcas ArUco.
