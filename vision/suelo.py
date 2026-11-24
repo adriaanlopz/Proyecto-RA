@@ -86,8 +86,9 @@ def alto_en_fila(fila, adelante, cy, fy, altura_cm, inclinacion_grados=0.0):
 
 class DetectorSuelo:
     def __init__(self, modelo=None, alto_minimo_px=4, salto_relativo=0.12, hueco_max=3,
-                 ancho_min_cm=4.0, ancho_max_cm=120.0, alcance_cm=300.0):
+                 ancho_min_cm=4.0, ancho_max_cm=120.0, alcance_cm=300.0, alto_min_cm=0.0):
         self.modelo = modelo or ModeloSuelo()
+        self.alto_min_cm = alto_min_cm
         self.alto_minimo_px = alto_minimo_px
         self.salto_relativo = salto_relativo
         self.hueco_max = hueco_max
@@ -119,6 +120,14 @@ class DetectorSuelo:
             grupos.append(actual)
         return grupos
 
+    def _tapado(self, columna, paso, z, cercania, columnas=4):
+        """True si justo al lado (hacia `paso`) hay algo más cerca: el objeto sigue por detrás y no se ve entero."""
+        for i in range(columnas):
+            c = columna + paso * i
+            if 0 <= c < len(cercania) and cercania[c] < z - max(8.0, self.salto_relativo * z):
+                return True
+        return False
+
     def detectar(self, imagen, fx, fy, cx, cy, altura_cm, inclinacion_grados=0.0):
         """Lista de Bulto con lo que sobresale del suelo. Vacía hasta que el modelo del suelo ha aprendido algo."""
         if not self.modelo.listo:
@@ -145,6 +154,7 @@ class DetectorSuelo:
         adelante = np.full(ancho, np.inf)
         adelante[valido] = altura_cm / np.tan(np.radians(angulo[valido]))
         valido &= adelante <= self.alcance_cm
+        cercania = np.where(hay & (fila >= alto - 2), 0.0, adelante)
 
         bultos = []
         for columnas in self._agrupar(valido, adelante):
@@ -152,6 +162,8 @@ class DetectorSuelo:
             if c1 <= 1 or c2 >= ancho - 2:
                 continue
             z = float(np.median(adelante[columnas]))
+            if self._tapado(c1 - 1, -1, z, cercania) or self._tapado(c2 + 1, 1, z, cercania):
+                continue
             ancho_cm = (c2 - c1 + 1) * z / fx
             if not (self.ancho_min_cm <= ancho_cm <= self.ancho_max_cm) or c2 - c1 < 5:
                 continue
@@ -165,6 +177,8 @@ class DetectorSuelo:
             alto_cm = None
             if cima > inicio + 1:
                 alto_cm = max(1.0, alto_en_fila(cima, z, cy, fy, altura_cm, inclinacion_grados))
+                if alto_cm < self.alto_min_cm:
+                    continue
             centro = (c1 + c2) / 2
             lateral = z * (centro - cx) / fx
             profundidad = min(15.0, max(3.0, ancho_cm / 2))

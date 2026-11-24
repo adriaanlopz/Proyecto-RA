@@ -35,6 +35,10 @@ async def prueba(robot):
               f"llega a ({pose.x:.1f}, {pose.y:.1f}) según la odometría")
         if resultado != piloto.OK:
             break
+    else:
+        await piloto.orientar(robot, localizador, 0.0)
+        pose = localizador.a_mapa(await robot.leer_pose())
+        print(f"Vuelve a mirar como al empezar: rumbo {pose.theta:+.1f}°")
 
 
 if __name__ == "__main__":

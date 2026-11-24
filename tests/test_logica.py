@@ -153,6 +153,28 @@ class Piloto(unittest.TestCase):
         self.assertLess(v_obst, v_libre)
         self.assertEqual(delante, 15.0)
 
+    def test_rodea_un_obstaculo_que_tiene_justo_delante(self):
+        import asyncio
+        from mapa.localizador import Localizador
+        from robot import piloto
+        from simulador.mundo import Mundo, ObjetoMundo
+        from simulador.robot_simulado import RobotSimulado
+
+        for lado in (-12.0, -8.0, 0.0, 8.0, 12.0):
+            for radio in (12.0, 15.0, 20.0):
+                mundo = Mundo([], [], [ObjetoMundo("Cubo", "cubo", 80.0, lado, radio=radio)])
+                robot = RobotSimulado(mundo, deriva_distancia=0.0, deriva_giro=0.0)
+                localizador = Localizador()
+
+                async def ir():
+                    localizador.fijar(await robot.leer_pose(), Pose(0.0, 0.0, 0.0))
+                    return await piloto.ir_a(robot, localizador, 160.0, 0.0)
+
+                caso = f"obstáculo de radio {radio} cm desplazado {lado} cm"
+                self.assertEqual(asyncio.run(ir()), piloto.OK, caso)
+                self.assertFalse(robot.choque, caso)
+                self.assertLess(math.hypot(robot.real.x - 160.0, robot.real.y), 15.0, caso)
+
 
 class Telegram(unittest.TestCase):
     def test_botones_y_respuesta(self):
