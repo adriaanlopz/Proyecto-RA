@@ -45,6 +45,10 @@ def dibujar(museo, salida, camino=None, titulo="Circuito de demostración"):
         bx, by = museo["base"]
         ax.add_patch(plt.Rectangle((bx - 10, by - 15), 10, 30, color="#222", zorder=4))
         ax.text(bx - 14, by, "base", ha="right", va="center", fontsize=9, zorder=5)
+    for obstaculo in museo.get("obstaculos", []):
+        ax.add_patch(plt.Circle((obstaculo["x"], obstaculo["y"]), obstaculo["radio"], color="#3b82f6", zorder=4))
+        ax.text(obstaculo["x"], obstaculo["y"] + obstaculo["radio"] + 6, obstaculo["nombre"], ha="center", fontsize=8,
+                color="#1d4ed8", zorder=5)
     ruta = museo.get("ruta_prueba")
     if ruta:
         xs, ys = zip(*([(0, 0)] + [tuple(p) for p in ruta]))

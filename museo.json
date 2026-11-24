@@ -2,16 +2,105 @@
   "nombre": "Museo de demostración (circuito del pruebas)",
   "nota": "Medidas aproximadas a partir de las fotos, en cm. Baldosas de 60 cm. Origen: el punto de salida, una baldosa delante de la base y mirando hacia la sala (eje x). El eje y positivo va hacia la pared de madera del aula.",
   "salas": [
-    {"nombre": "Sala principal", "x0": -60, "y0": -150, "x1": 240, "y1": 90},
-    {"nombre": "Sala del fondo", "x0": 240, "y0": -150, "x1": 360, "y1": 90}
+    {
+      "nombre": "Sala principal",
+      "x0": -60,
+      "y0": -150,
+      "x1": 240,
+      "y1": 90
+    },
+    {
+      "nombre": "Sala del fondo",
+      "x0": 240,
+      "y0": -150,
+      "x1": 360,
+      "y1": 90
+    }
   ],
   "paredes": [
-    [-60, -150, -60, 90],
-    [-60, 90, 360, 90],
-    [360, 90, 360, -150],
-    [360, -150, -60, -150],
-    [240, -150, 240, 0]
+    [
+      -60,
+      -150,
+      -60,
+      90
+    ],
+    [
+      -60,
+      90,
+      360,
+      90
+    ],
+    [
+      360,
+      90,
+      360,
+      -150
+    ],
+    [
+      360,
+      -150,
+      -60,
+      -150
+    ],
+    [
+      240,
+      -150,
+      240,
+      0
+    ]
   ],
-  "base": [-50, 0],
-  "ruta_prueba": [[90, -30], [180, 45], [300, 45], [300, -90], [300, 45], [180, 45], [90, -30], [0, 0]]
+  "base": [
+    -50,
+    0
+  ],
+  "ruta_prueba": [
+    [
+      60,
+      -90
+    ],
+    [
+      210,
+      -90
+    ],
+    [
+      210,
+      45
+    ],
+    [
+      300,
+      45
+    ],
+    [
+      300,
+      -90
+    ],
+    [
+      300,
+      45
+    ],
+    [
+      210,
+      45
+    ],
+    [
+      210,
+      -90
+    ],
+    [
+      60,
+      -90
+    ],
+    [
+      0,
+      0
+    ]
+  ],
+  "obstaculos": [
+    {
+      "nombre": "Cubo de agua (fijo)",
+      "x": 100,
+      "y": 10,
+      "radio": 16
+    }
+  ]
 }
