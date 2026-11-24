@@ -80,6 +80,21 @@ pared exterior de cartón.
 | P10 ruta por coordenadas fijas | ❌ | Necesita un plano exacto; sustituida por P12 |
 | Vista en directo del mapa (`laboratorio/en_directo.py`) | ✅ | Ventana y web en `http://<ip del portátil>:8001` |
 
+## Cómo retomarlo (desde el 24/11)
+
+1. `git pull` y `.venv\Scripts\python -m unittest discover -s tests -t .` (61 pruebas OK).
+2. Robot sin el portátil encima, **acoplado en la base** (luz de carga encendida). Si no empieza acoplado, el (0, 0) y
+   el rumbo salen mal y todo el plano queda girado.
+3. Recorrido completo: `.venv\Scripts\python -m laboratorio.p12_ruta_guiada --tramo completo --sin-ventana` y abrir
+   `http://localhost:8001` (o `http://<ip del portátil>:8001` desde el móvil) para verlo en directo.
+4. Qué tiene que pasar: dinosaurios (≈ 110, −140) → vuelta al inicio → recto hasta NIRYO → sube → **toca a propósito
+   la pared del aula** (único toque intencionado) y se separa 10 cm → derecha hasta la pared del fondo → baja a Da
+   Vinci (≈ 350, −30 a 10) → vuelve por arriba → baja por debajo del cubo → punto de espera a 1,5 m → se acopla.
+5. Cualquier otro toque es un choque: levantar el robot (se para solo) y apuntarlo en `laboratorio/resultados.md`.
+6. Siguiente tarea: el punto 1 de «Pendiente» (pasillo de entrada a Da Vinci). Los cambios de la ruta están en las
+   listas `DA_VINCI` y `VUELTA_BASE` de `laboratorio/p12_ruta_guiada.py`; el detalle de cada intento, en
+   `laboratorio/resultados.md` («Sesión 5»).
+
 ## Origen y ejes del plano
 
 Origen (0, 0): el robot recién salido de la base, mirando hacia la sala (eje x). El eje y positivo va hacia la pared de
