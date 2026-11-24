@@ -1,18 +1,18 @@
 {
   "nombre": "Museo de la UIE (circuito del laboratorio)",
-  "nota": "Según el segundo dibujo de Adrián (24/11/2026), en cm, con baldosas de 60 cm. Planta en L: arriba 7 x 2,75 baldosas y abajo a la izquierda 3 x 2. La base está en la pared izquierda, a 1,7 baldosas de la de arriba. Origen: el robot recién salido de la base (unos 45 cm delante de la pared), mirando hacia la derecha del dibujo (eje x). El eje y positivo va hacia la pared de arriba del dibujo. Corregido con la ruta guiada (IR): fondo de la sala de los dinosaurios en y = -165 y pared de abajo de la sala principal en y = -50.",
+  "nota": "Según el segundo dibujo de Adrián (24/11/2026), en cm, con baldosas de 60 cm. Planta en L: arriba 7 x 2,75 baldosas y abajo a la izquierda 3 x 2. La base está en la pared izquierda, a 1,7 baldosas de la de arriba. Origen: el robot recién salido de la base (unos 45 cm delante de la pared), mirando hacia la derecha del dibujo (eje x). El eje y positivo va hacia la pared de arriba del dibujo. Corregido con la ruta guiada (IR): fondo de la sala de los dinosaurios en y = -165 y pared de abajo de la sala principal en y = -50. Ajustado con la ruta guiada del 24/11 (local, sin subir): pared del fondo en x = 385, fondo de la sala de los dinosaurios en y = -175 y cubo de agua en (95, 50).",
   "salas": [
     {
       "nombre": "Sala de Da Vinci",
       "x0": 280,
       "y0": -50,
-      "x1": 375,
+      "x1": 385,
       "y1": 18
     },
     {
       "nombre": "Sala de los dinosaurios",
       "x0": -45,
-      "y0": -165,
+      "y0": -175,
       "x1": 135,
       "y1": -50
     },
@@ -20,31 +20,31 @@
       "nombre": "Sala principal",
       "x0": -45,
       "y0": -50,
-      "x1": 375,
+      "x1": 385,
       "y1": 102
     }
   ],
   "paredes": [
     [
       -45,
-      -165,
+      -175,
       -45,
       102
     ],
     [
       -45,
       102,
-      375,
+      385,
       102
     ],
     [
-      375,
+      385,
       102,
-      375,
+      385,
       -50
     ],
     [
-      375,
+      385,
       -50,
       135,
       -50
@@ -53,13 +53,13 @@
       135,
       -50,
       135,
-      -165
+      -175
     ],
     [
       135,
-      -165,
+      -175,
       -45,
-      -165
+      -175
     ],
     [
       45,
@@ -84,6 +84,12 @@
       "x": 265,
       "y": 25,
       "radio": 15
+    },
+    {
+      "nombre": "Cubo de agua (fijo)",
+      "x": 95,
+      "y": 50,
+      "radio": 16
     }
   ],
   "puntos_medidos": {
@@ -94,17 +100,17 @@
       "estado": "Referencia: el robot recién salido de la base, mirando hacia la sala."
     },
     "Sala de los dinosaurios": {
-      "x": 108,
-      "y": -140,
-      "theta": -2,
-      "estado": "VALIDADO con el robot (24/11, ruta guiada). Dentro de la sala, sin centrar."
+      "x": 110,
+      "y": -144,
+      "theta": 0,
+      "estado": "VALIDADO con el robot (24/11, ruta guiada, dos veces: (108, -140) y (110, -144)). Dentro de la sala, sin centrar."
     },
     "Sala de Da Vinci": {
-      "x": 303,
-      "y": -40,
+      "x": 360,
+      "y": -34,
       "theta": -90,
-      "estado": "DUDOSO: según la odometría está dentro, pero en la foto el robot quedó fuera, junto a la pared NIRYO y la caja. Falta saber por dónde se entra."
+      "estado": "VALIDADO con el robot (24/11, ruta guiada): se entra rodeando la caja por arriba (recto hasta NIRYO, retrocede 40, sube, derecha hasta la pared del fondo y baja). Sin centrar."
     }
   },
-  "estado_del_plano": "APROXIMADO. Hecho con el dibujo de Adrián y corregido con los IR en la sala de los dinosaurios y la pared de abajo de la sala principal. La zona de Da Vinci (entrada, caja del extremo y lo que sobresale de la pared de arriba hacia x = 310-345) está SIN CONFIRMAR. Las paredes son cartón fino con cajas grandes en los extremos. En el suelo hay papeles «SALA DA VINCI» y «SALA DINOS» que marcan el centro de cada sala."
+  "estado_del_plano": "APROXIMADO. Hecho con el dibujo de Adrián y corregido con los IR y la ruta guiada del 24/11. La pared de arriba (y = 102) es la pared del aula, de madera, no de cartón: no hay ningún saliente en x = 310-345 (comprobado con foto el 24/11). Entrada a Da Vinci confirmada: por arriba de la caja del extremo de la pared NIRYO. Las demás paredes son cartón fino con cajas grandes en los extremos. En el suelo hay papeles «SALA DA VINCI» y «SALA DINOS» que marcan el centro de cada sala."
 }

@@ -24,7 +24,7 @@ cámara. Hace rondas por un museo montado con paredes de cartón y, sin saber qu
 - **Nunca se sube `.env`** (token del bot de Telegram; se pide a Adrián por privado). `datos/` tampoco (capturas con
   personas y ficheros generados).
 - Todo en español. En los documentos, sin guion largo (—).
-- Antes de subir: `python -m unittest discover -s tests -t .` tiene que dar OK (ahora 59 pruebas).
+- Antes de subir: `python -m unittest discover -s tests -t .` tiene que dar OK (ahora 61 pruebas).
 
 ## Puesta en marcha (Windows)
 
@@ -37,9 +37,15 @@ python -m venv .venv
 
 Con el robot: Bluetooth del portátil encendido, robot encendido y ninguna app de iRobot conectada a él (solo admite una
 conexión). Si da «Unreachable», **reiniciar el robot** (botón central 10 s y volver a ponerlo en la base). El
-portátil, cerca del centro del circuito: lejos se corta el Bluetooth.
+portátil, cerca del centro del circuito: lejos se corta el Bluetooth. Si la carpeta del proyecto tiene tildes o «º»,
+lanzar las pruebas P11 y P12 con `--sin-ventana` (OpenCV no abre imágenes en esas rutas).
 
-## Estado por partes (24/11/2026)
+## Estado por partes (24/11/2026, tarde)
+
+Última sesión: `laboratorio/resultados.md`, «Sesión 5». Resumen rápido: el robot (sin el portátil encima) hace el
+recorrido completo base → dinosaurios → inicio → Da Vinci → base **sin choques** con `--tramo completo`; lo que falla
+es acoplarse al final (arreglo subido sin probar) y que en el pasillo de entrada a Da Vinci va demasiado pegado a la
+pared exterior de cartón.
 
 ### Sistema completo (código)
 
@@ -58,18 +64,19 @@ portátil, cerca del centro del circuito: lejos se corta el Bluetooth.
 | Base de carga | ✅ | 3 de 3, también desde 2 m (P07). `desacoplar` tiene límite de 45 s porque el SDK a veces no responde |
 | Movimientos propios con rampas (`robot/create3.py`) | ✅ | Giro de 360° con −0,1° de error |
 | Cámara: altura 35 cm, calibración 0,59 px | ✅ | Portátil **recto y centrado**, pantalla en el borde de atrás |
-| Rodear obstáculos (`robot/piloto.py`) | 🟡 | Lo rodea; con el portátil encima rozó la esquina. Márgenes subidos (parada 25, frenada 40) **sin volver a probar** |
+| Rodear obstáculos (`robot/piloto.py`) | 🟡 | 24/11: ya no se queda girando con paredes cerca (gira en el sitio sin repulsión; solo cuenta como obstáculo lo que está en su pasillo). Salir de Da Vinci ✅ en el robot. Pasillos de 44-50 cm: aún falla en el simulador. Con el portátil encima **sin volver a probar** |
+| Acoplarse al volver de una ruta larga | 🟡 | Desde 1,2-2 m y de frente ✅. Llegando cerca (40-60 cm) y de lado ❌. Arreglo en P12 (punto de espera a 1,5 m y reintentos) **sin probar** |
 | Modo sin portátil (`laboratorio/comun.modo_sin_portatil`) | ✅ | Robot solo: 15 cm/s, frenada casi inmediata, parada a 15 cm |
 
 ### Circuito real (planta en L, dos salas con nombre)
 
 | Parte | Estado | Notas |
 |---|---|---|
-| `museo.json` | 🟡 aproximado | Del dibujo de Adrián, corregido con IR. Zona de Da Vinci **sin confirmar**. Leer `estado_del_plano` y `puntos_medidos` dentro del fichero |
-| Coordenadas de la sala de los dinosaurios | ✅ (108, −140) cm | Medida con la ruta guiada; sin centrar |
-| Coordenadas de la sala de Da Vinci | ❌ dudosa (303, −40) | La odometría dice dentro, pero el robot quedó **fuera** de la sala. Falta saber por dónde se entra |
-| P12 ruta guiada (`laboratorio/p12_ruta_guiada.py`): girar 90° y recto hasta pared | ✅ dinosaurios · 🟡 Da Vinci | Incluye «cuadrarse con la pared», que funciona en el robot |
-| P11 mapa con los IR por rebotes | 🟡 | Funciona pero va en zigzag; Adrián prefiere la ruta guiada |
+| `museo.json` | 🟡 aproximado | Corregido el 24/11: cubo de agua en (95, 50), pared del fondo en x = 385, fondo de dinosaurios en y = −175. La pared de arriba es la del aula (madera) y está más lejos que y = 102. Leer `estado_del_plano` y `puntos_medidos` |
+| Coordenadas de la sala de los dinosaurios | ✅ (110, −144) cm | Medida varias veces con la ruta guiada; sin centrar |
+| Coordenadas de la sala de Da Vinci | ✅ (350, −30 a 10) cm | Se entra **por arriba de la caja de la punta de NIRYO**: recto hasta NIRYO, retrocede 40, sube, derecha hasta la pared del fondo y baja. Sin centrar |
+| P12 ruta guiada (`laboratorio/p12_ruta_guiada.py`): girar 90° y recto hasta pared | ✅ dinosaurios · ✅ Da Vinci · 🟡 vuelta y acople | `--tramo completo`: todo y vuelta a la base. Arrancar **acoplado** y con `--sin-ventana`. Toca a propósito la pared del aula (único toque intencionado). En el pasillo de Da Vinci va demasiado pegado a la pared exterior |
+| P11 mapa con los IR por rebotes | 🟡 | Funciona pero va en zigzag y no entra en las salas; mejor la ruta guiada |
 | P10 ruta por coordenadas fijas | ❌ | Necesita un plano exacto; sustituida por P12 |
 | Vista en directo del mapa (`laboratorio/en_directo.py`) | ✅ | Ventana y web en `http://<ip del portátil>:8001` |
 
@@ -81,13 +88,18 @@ dibuja el plano.
 
 ## Pendiente (en este orden)
 
-1. Saber por dónde se entra a la sala de Da Vinci; corregir esa zona de `museo.json` y el tramo `davinci` de P12.
-2. Centrar las salas: ir a la pared de cada lado y quedarse en el medio (papeles «SALA DINOS» y «SALA DA VINCI» del
+1. **Pasillo de entrada a Da Vinci: va demasiado pegado a la pared exterior de cartón** (la del fondo, por
+   `acercarse(8)`). Centrarlo midiendo los dos lados con los IR al bajar, o dejar más distancia comprobando que no
+   roza lo que hay a la derecha.
+2. Probar con el robot el acoplamiento nuevo de `--tramo completo` (punto de espera a 1,5 m y reintentos).
+3. Centrar las salas: ir a la pared de cada lado y quedarse en el medio (papeles «SALA DINOS» y «SALA DA VINCI» del
    suelo como referencia).
-3. Pasar por detrás del cubo de agua como por un pasillo y entrar en las salas sin bloquearse.
-4. Separarse unos 15 cm de la pared después de cuadrarse, para no rozar al avanzar paralelo a ella.
+4. Pasillos estrechos (44-50 cm) en el piloto.
 5. Repetir con el portátil encima (márgenes grandes), poner las marcas ArUco y hacer la misión completa.
 6. Informe final: entrega el 08/12/2026 a las 14:00.
+
+Resuelto el 24/11: por dónde se entra a Da Vinci, pasar por el cubo de agua sin chocar (la vuelta va por debajo) y
+separarse de la pared después de cuadrarse (en la pared del aula, tocándola y retrocediendo).
 
 ## Cómo se trabaja en el laboratorio
 

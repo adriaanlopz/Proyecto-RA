@@ -153,6 +153,22 @@ class Piloto(unittest.TestCase):
         self.assertLess(v_obst, v_libre)
         self.assertEqual(delante, 15.0)
 
+    def test_gira_hacia_la_meta_aunque_tenga_paredes_al_lado(self):
+        # Sala de Da Vinci: meta detrás y pared a 5 cm a la izquierda. Antes la repulsión anulaba el giro.
+        paredes = [math.inf, math.inf, math.inf, 10.0, 12.0, 6.0, 5.0]
+        v, w, _ = ley_de_control(Pose(0, 0, -90), 0, 100, paredes, 15)
+        self.assertEqual(v, 0.0)
+        self.assertGreaterEqual(abs(w), 39.0)
+
+    def test_pasillo_estrecho_no_cuenta_como_obstaculo_delante(self):
+        # Paredes paralelas a 8 cm de cada lado del robot (pasillo de 50 cm): lo ven los IR de los lados.
+        lado = 25.0
+        ir = [lado / math.sin(math.radians(abs(a))) - 17.0 if abs(a) >= 50 else math.inf
+              for a in (-75.0, -50.0, -25.0, 0.0, 25.0, 50.0, 75.0)]
+        v, _, delante = ley_de_control(Pose(0, 0, 0), 200, 0, ir, 15)
+        self.assertEqual(delante, math.inf)
+        self.assertEqual(v, 15)
+
     def test_rodea_un_obstaculo_que_tiene_justo_delante(self):
         import asyncio
         from mapa.localizador import Localizador
