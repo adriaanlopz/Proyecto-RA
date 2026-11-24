@@ -4,6 +4,7 @@
     python -m laboratorio.plano_circuito datos/recorridos/X.csv   y además el camino que hizo el robot
 """
 import csv
+import math
 import json
 import sys
 from pathlib import Path
@@ -18,14 +19,25 @@ import config
 BALDOSA_CM = 60.0
 
 
-def dibujar(museo, salida, camino=None, titulo="Circuito del laboratorio", puntos=None):
-    x0 = min(min(p[0], p[2]) for p in museo["paredes"]) - 30
-    x1 = max(max(p[0], p[2]) for p in museo["paredes"]) + 30
-    y0 = min(min(p[1], p[3]) for p in museo["paredes"]) - 30
-    y1 = max(max(p[1], p[3]) for p in museo["paredes"]) + 30
+def dibujar(museo, salida, camino=None, titulo="Circuito del laboratorio", puntos=None, ruta=None, marcas=None,
+            robot=None):
+    """Plano con paredes, salas y base, y encima lo que se pase:
+
+    camino: [(x, y)] recorrido del robot · puntos: [(x, y)] paredes vistas por los IR · ruta: [(x, y)] ruta enseñada
+    (discontinua) · marcas: [(nombre, x, y)] sitios marcados · robot: (x, y, theta) posición actual.
+    """
+    if museo["paredes"]:
+        x0 = min(min(p[0], p[2]) for p in museo["paredes"]) - 30
+        x1 = max(max(p[0], p[2]) for p in museo["paredes"]) + 30
+        y0 = min(min(p[1], p[3]) for p in museo["paredes"]) - 30
+        y1 = max(max(p[1], p[3]) for p in museo["paredes"]) + 30
+        origen_x, origen_y = museo["paredes"][0][0], museo["paredes"][min(1, len(museo["paredes"]) - 1)][1]
+    else:
+        todos = [(-60, -60), (60, 60)] + list(camino or []) + list(puntos or [])
+        x0, x1 = min(p[0] for p in todos) - 30, max(p[0] for p in todos) + 30
+        y0, y1 = min(p[1] for p in todos) - 30, max(p[1] for p in todos) + 30
+        origen_x = origen_y = 0
     fig, ax = plt.subplots(figsize=(9, 9 * (y1 - y0) / (x1 - x0) + 1), dpi=120)
-    origen_x = museo["paredes"][0][0]
-    origen_y = museo["paredes"][1][1]
     k = int((x0 - origen_x) // BALDOSA_CM) - 1
     while origen_x + k * BALDOSA_CM <= x1:
         ax.axvline(origen_x + k * BALDOSA_CM, color="#d9c7a7", lw=0.8, zorder=0)
@@ -59,9 +71,20 @@ def dibujar(museo, salida, camino=None, titulo="Circuito del laboratorio", punto
     if puntos:
         px, py = zip(*puntos)
         ax.scatter(px, py, s=4, color="#dc2626", alpha=0.5, zorder=4, label="pared vista por los IR")
+    if ruta and len(ruta) > 1:
+        rx, ry = zip(*ruta)
+        ax.plot(rx, ry, "--", color="#7c3aed", lw=1.6, zorder=4, label="ruta enseñada")
     if camino:
         cx, cy = zip(*camino)
         ax.plot(cx, cy, color="#2563eb", lw=2, zorder=5, label="camino del robot (odometría)")
+    for nombre, mx, my in marcas or []:
+        ax.scatter([mx], [my], marker="*", s=260, color="#f59e0b", edgecolors="#92400e", zorder=8)
+        ax.text(mx + 8, my + 8, nombre, fontsize=9, color="#92400e", weight="bold", zorder=8)
+    if robot:
+        rx, ry, rt = robot
+        ax.add_patch(plt.Circle((rx, ry), 17, color="#111827", alpha=0.85, zorder=9))
+        ax.arrow(rx, ry, 24 * math.cos(math.radians(rt)), 24 * math.sin(math.radians(rt)), width=3,
+                 color="#f97316", zorder=10)
     ax.scatter([0], [0], marker="^", s=120, color="#16a34a", zorder=7, label="salida (mirando a +x)")
     ax.set_xlim(x0, x1)
     ax.set_ylim(y0, y1)

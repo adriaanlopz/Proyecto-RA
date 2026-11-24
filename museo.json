@@ -1,89 +1,126 @@
 {
-  "nombre": "Museo de la UIE (circuito del laboratorio)",
-  "nota": "Según el segundo dibujo de Adrián (24/11/2026), en cm, con baldosas de 60 cm. Planta en L: arriba 7 x 2,75 baldosas y abajo a la izquierda 3 x 2. La base está en la pared izquierda, a 1,7 baldosas de la de arriba. Origen: el robot recién salido de la base (unos 45 cm delante de la pared), mirando hacia la derecha del dibujo (eje x). El eje y positivo va hacia la pared de arriba del dibujo. Corregido con la ruta guiada (IR): fondo de la sala de los dinosaurios en y = -165 y pared de abajo de la sala principal en y = -50.",
+  "nombre": "Museo de la UIE (circuito del laboratorio con mesas)",
+  "nota": "Circuito con mesas y cajas (24/11/2026). Plano medido por choques con P15 (dos vueltas juntas, 315 choques), enderezado. Origen: el robot tras salir de la base (30 cm marcha atrás y media vuelta), mirando a la sala (+x); +y hacia la pared de arriba. En cm.",
   "salas": [
     {
       "nombre": "Sala de Da Vinci",
-      "x0": 280,
-      "y0": -50,
-      "x1": 375,
-      "y1": 18
+      "x0": 252,
+      "y0": -12,
+      "x1": 373,
+      "y1": 88
     },
     {
       "nombre": "Sala de los dinosaurios",
-      "x0": -45,
-      "y0": -165,
-      "x1": 135,
-      "y1": -50
+      "x0": -36,
+      "y0": -146,
+      "x1": 154,
+      "y1": -64
     },
     {
       "nombre": "Sala principal",
-      "x0": -45,
-      "y0": -50,
-      "x1": 375,
-      "y1": 102
+      "x0": -36,
+      "y0": -56,
+      "x1": 373,
+      "y1": 156
     }
   ],
   "paredes": [
     [
-      -45,
-      -165,
-      -45,
-      102
+      -36,
+      -146,
+      -36,
+      156
     ],
     [
-      -45,
-      102,
-      375,
-      102
+      -36,
+      156,
+      373,
+      156
     ],
     [
-      375,
-      102,
-      375,
-      -50
+      373,
+      156,
+      373,
+      -12
     ],
     [
-      375,
-      -50,
-      135,
-      -50
+      373,
+      -12,
+      252,
+      -12
     ],
     [
-      135,
-      -50,
-      135,
-      -165
+      252,
+      -12,
+      252,
+      88
     ],
     [
-      135,
-      -165,
-      -45,
-      -165
+      252,
+      88,
+      241,
+      88
     ],
     [
-      45,
-      -110,
-      135,
-      -110
+      241,
+      88,
+      241,
+      -10
     ],
     [
-      280,
-      -50,
-      280,
-      18
+      241,
+      -10,
+      154,
+      -10
+    ],
+    [
+      154,
+      -10,
+      154,
+      -64
+    ],
+    [
+      154,
+      -64,
+      154,
+      -146
+    ],
+    [
+      154,
+      -146,
+      -36,
+      -146
+    ],
+    [
+      154,
+      -64,
+      23,
+      -64
+    ],
+    [
+      23,
+      -64,
+      23,
+      -56
+    ],
+    [
+      23,
+      -56,
+      154,
+      -56
     ]
   ],
   "base": [
-    -45,
+    -36,
     0
   ],
   "obstaculos": [
     {
-      "nombre": "Caja (extremo de la pared de Da Vinci)",
-      "x": 265,
-      "y": 25,
-      "radio": 15
+      "nombre": "Cubo de agua (fijo)",
+      "x": 103,
+      "y": 80,
+      "radio": 16,
+      "estado": "Medido con los IR en la vigilancia del 24/11 (30 lecturas de su contorno, de x 88-100 e y 58-100). Antes estimado con fotos en (111, 66)."
     }
   ],
   "puntos_medidos": {
@@ -91,20 +128,56 @@
       "x": 0,
       "y": 0,
       "theta": 0,
-      "estado": "Referencia: el robot recién salido de la base, mirando hacia la sala."
+      "estado": "El robot tras salir de la base, mirando a la sala."
     },
     "Sala de los dinosaurios": {
-      "x": 108,
-      "y": -140,
-      "theta": -2,
-      "estado": "VALIDADO con el robot (24/11, ruta guiada). Dentro de la sala, sin centrar."
+      "x": 59,
+      "y": -105,
+      "theta": 0,
+      "estado": "Centro según el plano (sin probar)."
     },
     "Sala de Da Vinci": {
-      "x": 303,
-      "y": -40,
+      "x": 312,
+      "y": 38,
       "theta": -90,
-      "estado": "DUDOSO: según la odometría está dentro, pero en la foto el robot quedó fuera, junto a la pared NIRYO y la caja. Falta saber por dónde se entra."
+      "estado": "Centro según el plano (sin probar)."
+    },
+    "Detrás del cubo": {
+      "x": 103,
+      "y": 126,
+      "theta": 0,
+      "vigilar": false,
+      "estado": "Paso entre el cubo y la pared de arriba, por si hay algo."
     }
   },
-  "estado_del_plano": "APROXIMADO. Hecho con el dibujo de Adrián y corregido con los IR en la sala de los dinosaurios y la pared de abajo de la sala principal. La zona de Da Vinci (entrada, caja del extremo y lo que sobresale de la pared de arriba hacia x = 310-345) está SIN CONFIRMAR. Las paredes son cartón fino con cajas grandes en los extremos. En el suelo hay papeles «SALA DA VINCI» y «SALA DINOS» que marcan el centro de cada sala."
+  "estado_del_plano": "MEDIDO por choques (24/11/2026), error de unos 5 cm. Deducidas: la unión x = 154 entre y = -64 y -25 y parte de la cara norte de la pared de cajas. Salas puestas por la forma, sin confirmar.",
+  "paredes_nota": [
+    "izquierda, con la base metida entre dos mesas hacia y = 0",
+    "arriba",
+    "derecha",
+    "abajo de Da Vinci",
+    "pared central de Da Vinci, cara este",
+    "extremo de la pared central",
+    "pared central de Da Vinci, cara oeste",
+    "abajo de la sala principal",
+    "deducida: une la pared de abajo con la de los dinosaurios (medida solo de -25 a -10)",
+    "derecha de los dinosaurios",
+    "abajo de los dinosaurios",
+    "pared de cajas de los dinosaurios, cara sur",
+    "extremo de la pared de cajas",
+    "pared de cajas, cara norte (medida de 35 a 80, el resto deducida)"
+  ],
+  "margenes_extra": [
+    {
+      "x": 246.5,
+      "y": 88,
+      "radio": 14,
+      "motivo": "Extremo de la pared central de Da Vinci: el robot lo ha tocado dos veces y los IR lo ven hasta y = 100. Los caminos planificados lo rodean con este margen."
+    }
+  ],
+  "ronda_vigilancia": [
+    "Sala de los dinosaurios",
+    "Detrás del cubo",
+    "Sala de Da Vinci"
+  ]
 }

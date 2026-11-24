@@ -223,3 +223,45 @@ Mejora que sí funciona: **cuadrarse con la pared**. Al llegar a una pared gira 
 3. Pasar por detrás del cubo de agua como por un pasillo y entrar en las salas sin bloquearse.
 4. Que se separe unos 15 cm de la pared después de cuadrarse, para no rozar al avanzar paralelo a ella.
 5. Repetir todo con el portátil encima (más margen) y después las marcas ArUco.
+
+## 24/11/2026 · Sesión 5 · Circuito con mesas: plano por choques (P15)
+
+Adrián rehízo el circuito con mesas tumbadas y cajas (misma forma en L, otras medidas). Lo medido antes en el circuito
+de cartón ya no vale.
+
+| Prueba | Resultado |
+|---|---|
+| P15 siguiendo la pared con los IR a 3 cm (circuito de cartón) | Vuelta completa, 21 m en 11 min, 78 roces. Solo guardó la imagen: se recuperó y digitalizó (`laboratorio/mapeos/bordes_3cm_2026-11-24.*`) |
+| P15 con los IR a 6 cm (mesas) | ❌ No pegaba bien a las mesas; descartado por Adrián |
+| P15 chocando por la derecha (mesas) | ✅ 36 m en 25 min, 271 choques; se acabó el tiempo antes de cerrar la vuelta |
+| P15 `--continuar` desde donde se quedó | ✅ 6 m, 44 choques. Empezó con el rumbo girado 22° y paró antes de tiempo |
+| Plano (`mapa_choques` + `mapeos/plano_mesas.py`) | ✅ Validado por Adrián. Cada vuelta enderezada por separado (+2,2° y −22,2°), paredes rectas |
+
+Problemas: la orden de salir de la base del SDK no hacía nada cuando el robot no notaba los contactos (ahora sale con
+30 cm marcha atrás y media vuelta); con Ctrl-C la librería del robot corta sin guardar (ahora guarda cada 20 s); el
+Bluetooth se cortó varias veces con el portátil lejos y el robot siguió empujando la pared.
+
+![Plano del circuito con mesas](mapeos/plano_mesas_2026-11-24.png)
+
+### P16 · Ronda por el borde con el plano medido, a 5 cm · FUNCIONA a 15 cm/s
+
+| Intento | Resultado |
+|---|---|
+| 30 cm/s, solo odometría | ❌ El bucle iba cada 0,36 s por el Bluetooth: se desviaba 8 cm y tocaba en la sala de los dinosaurios |
+| 15 cm/s, con retraso compensado | ❌ Chocaba al rodear el extremo de la pared central de Da Vinci (la posición se desviaba 5-8 cm) |
+| 15 cm/s, +6 cm en extremos, IR de la derecha con mucho peso y escudo de IR a 4 cm | ✅ Vuelta completa: 16,9 m en 153 s, 0 paradas, bucle cada 0,32 s |
+
+Datos e imagen: `mapeos/ronda_5cm_2026-11-24.*`. A 30 cm/s no se ha vuelto a probar con estos cambios.
+
+![Ronda a 5 cm](mapeos/ronda_5cm_2026-11-24.png)
+
+
+### P17 · Vigilar las salas con el plano (A*, sin seguir los bordes) · EN DESARROLLO
+
+| Intento | Resultado |
+|---|---|
+| 1.º | Dinosaurios bien; chocó con el extremo de la caja de los dinosaurios (lo tomó por obstáculo y tapó la entrada) |
+| 2.º | Dinosaurios bien; tocó la esquina de la pared central de Da Vinci y no entró; volvió a la base pero no se acopló |
+| 3.º (escudo de IR que manda sobre la ruta, margen extra en esa esquina, cubo en el plano) | Ronda completa: dinosaurios, detrás del cubo, Da Vinci y vuelta. Fallos: dos falsos obstáculos dentro de Da Vinci y **no se acopla** |
+
+Datos: `datos/recorridos/vigilancia_*.json` (no se suben). Pendiente: acoplarse al volver y que la posición no se desvíe dentro de Da Vinci.
