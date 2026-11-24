@@ -223,3 +223,82 @@ Mejora que sí funciona: **cuadrarse con la pared**. Al llegar a una pared gira 
 3. Pasar por detrás del cubo de agua como por un pasillo y entrar en las salas sin bloquearse.
 4. Que se separe unos 15 cm de la pared después de cuadrarse, para no rozar al avanzar paralelo a ella.
 5. Repetir todo con el portátil encima (más margen) y después las marcas ArUco.
+
+## 24/11/2026 · Sesión 5 · Entrada a Da Vinci, piloto nuevo y recorrido completo (robot solo, sin el portátil encima)
+
+Trabajo de a team member con ayuda de una IA, probado con el robot real. Todo con `--sin-ventana` (ver «Problemas»).
+
+### Coordenadas medidas (odometría, cm; origen = robot recién salido de la base mirando a la sala)
+
+| Punto | Medida | Comentario |
+|---|---|---|
+| Sala de los dinosaurios | (110, −144) y (112, −122) | La segunda vez el primer tramo paró antes (117 cm en vez de 135); dentro de la sala igualmente |
+| Sala de Da Vinci | (348, −29), (357, 11) y (347, 3) | Entra de verdad: se confirma que **se entra por arriba de la caja de la punta de NIRYO** |
+| Pared de arriba (la del aula, madera) | Tocada con el parachoques en y ≈ 99-115 | Está más lejos que en el plano (102); la madera brillante engaña a los IR |
+| Cubo de agua | Hacia (95, 50) | Los IR casi no lo ven (plástico azul brillante): en el mapa apenas deja puntos |
+
+### P11 · Mapa con los IR
+
+Con el robot en la base: 2 min, 10 rebotes y 68 puntos de pared. Las paredes de abajo coinciden con el plano, pero se
+queda rebotando en el centro de la sala principal (entre x = 140 y 215) y **no entra en ninguna sala**. Para mapear
+las salas sirve P12.
+
+### P12 · Ruta a Da Vinci: qué falló y qué se cambió
+
+| Intento | Qué pasó | Causa | Cambio |
+|---|---|---|---|
+| 1 | Bajando a Da Vinci rozó algo por la derecha y llegó torcido 18° | Se paró en x = 349 en vez de 356: más lejos de la pared del fondo y cerca de lo que hay dentro de la sala. «Recto hasta pared» solo mira de frente (±25°) | `acercarse(8)`: antes de bajar avanza a 4 cm/s hasta tener la pared del fondo a 8 cm. `hasta_pared("derecha")`: al bajar para si algo queda a menos de 5 cm por la derecha |
+| 2 | Chocó con la pared del aula yendo hacia la derecha por arriba (x ≈ 323) | Tras subir quedó pegado a esa pared (y = 88-94) y, con 2° de desvío, la rozó | Retroceder después de cuadrarse |
+| 3 | Ida bien; a la vuelta tiró la caja de la punta de NIRYO | Con 20 cm de separación iba demasiado bajo, casi rozando la caja (hueco pared-caja de unos 60 cm) | `acercarse(0)` + `retroceder(7)`: toca la pared del aula a 4 cm/s con el parachoques (**toque intencionado**) y se queda a unos 10 cm |
+| 4-6 | Ida y vuelta sin choques | | Es la ruta actual |
+
+### Piloto (`robot/piloto.py`) · se quedaba girando sobre sí mismo
+
+Al salir de Da Vinci con la meta detrás y paredes cerca a los dos lados, la atracción hacia la meta y la repulsión de
+los IR se anulaban: giraba a un lado y a otro sin salir y devolvía «bloqueado» en cada punto. Cambios:
+
+1. La repulsión solo se aplica cuando avanza: girar en el sitio no puede chocar (el Create 3 es redondo).
+2. Si la meta está a más de 30°, primero gira en el sitio y luego avanza.
+3. «Obstáculo delante» solo cuenta lo que está en el pasillo que barre el robot (radio + 4 cm). Una pared paralela a
+   pocos centímetros ya no le hace frenar ni rodear.
+4. Solo intenta rodear si va casi derecho a la meta (menos de 20°).
+
+| Simulador: volver de Da Vinci a la base (7 casos) | Antes | Ahora |
+|---|---|---|
+| Plano tal cual, caja a 2 cm, caja a 6 cm, pasillo de 60 cm | 2 de 4 (con 2 cm, girando sin fin) | 4 de 4 |
+| Pasillos de 44 y 50 cm con cajas en las puntas, y 44 cm con otra caja | 0 de 3 (choques) | 0 de 3 (a veces «bloqueado» o roce suave) |
+
+Con el robot real salió de Da Vinci sin quedarse girando en todos los intentos. Tests: 61 de 61 (2 nuevos en
+`tests/test_logica.py`).
+
+### Vuelta a la base y acoplamiento
+
+| Intento | Resultado | Causa / cambio |
+|---|---|---|
+| Vuelta recta por y = 0 | Choque con el cubo de agua en x ≈ 125 | Deriva de la odometría tras muchos giros. Ahora baja en diagonal por debajo del cubo: (130, −20) |
+| Acoplarse desde (31, −7) | No se acopla; la orden del robot retrocede buscando la base y acaba a 1,2 m | Llega cerca (40-60 cm) y de lado. Desde 1,2 m y de frente sí se acopla a la primera |
+| Barrido con los IR para encarar la base | No sirve: la base queda fuera del alcance de los IR (unos 30 cm) | Quitado |
+| Ahora en P12 (`--tramo completo`) | **Sin probar todavía con el robot** | Punto de espera a 1,5 m, (100, −15), mirar a la base, acoplarse y, si falla, retroceder 30 cm y reintentar (3 veces) |
+
+### Recorrido completo con el robot real (base → dinosaurios → inicio → Da Vinci → base)
+
+Sin choques en todo el recorrido (solo el toque intencionado en la pared del aula). El acoplamiento final falló
+dos veces y al final se acopló solo. Imágenes en `datos/recorridos/` del portátil de a team member (no se suben).
+
+### Problemas del día
+
+| Problema | Solución |
+|---|---|
+| P11 y P12 se cortan a los pocos segundos con un error de `imshow` | OpenCV no lee imágenes en rutas con tildes o «º» (p. ej. «Primer cuatri 3º»). Lanzarlas con `--sin-ventana`; el mapa en directo sigue en :8001 |
+| El robot fue a la sala de los dinosaurios creyendo que iba a Da Vinci | No estaba acoplado al empezar: P12 da por hecho que sale de la base. Empezar siempre acoplado |
+| Al cortar el programa con el robot en marcha siguió moviéndose unos segundos | Parar primero los motores y después desconectar (o levantar el robot) |
+
+### Pendiente (en este orden)
+
+1. **En el pasillo de entrada a Da Vinci va demasiado pegado a la pared exterior de cartón** (la del fondo). Idea:
+   centrarlo midiendo los dos lados con los IR al bajar, o cambiar `acercarse(8)` por una distancia mayor y comprobar
+   que no vuelve a rozar lo que hay a la derecha.
+2. Probar con el robot el acoplamiento nuevo (`--tramo completo`).
+3. Centrar las salas (los papeles del suelo marcan el centro).
+4. Pasillos estrechos (44-50 cm) en el piloto.
+5. Repetir con el portátil encima (más margen), poner las marcas ArUco y hacer la misión completa.
