@@ -83,8 +83,8 @@ El circuito se rehízo con mesas tumbadas y cajas (no se mueven). Todo lo medido
 | Plano a partir de los choques (`laboratorio/mapa_choques.py`) | ✅ | Endereza cada vuelta por separado (la 2.ª venía girada 22°). Plano final: `laboratorio/mapeos/plano_mesas.py` |
 | Datos de las vueltas | ✅ | `laboratorio/mapeos/bordes_20261124_172958.json` y `..._173700.json` |
 | Copia de seguridad del plano | ✅ | `laboratorio/mapeos/museo_mesas_2026-11-24_ORO.json` (solo lectura). **No tocarla**: si `museo.json` se estropea, se copia de aquí |
-| P12 ruta guiada, P11, P10 | ❌ para este circuito | Eran del circuito de cartón |
-| P13/P14 enseñar una ruta con el teclado y repetirla (`ruta_ensenada.py`) | ❌ descartado | Iba muy mal en el robot; se deja el código por si sirve |
+| P12 ruta guiada | ❌ para este circuito | Era del circuito de cartón. P10 y P11 se borraron el 25/11 (siguen en el historial de Git) |
+| P13/P14 enseñar una ruta con el teclado y repetirla | ❌ borrados el 25/11 | Iban muy mal en el robot; siguen en el historial de Git. De `ruta_ensenada.py` se usa la vista en directo (`Vista`) en P15, P16 y P17 |
 | Vista en directo del mapa (`laboratorio/en_directo.py`) | ✅ | Ventana y web en `http://<ip del portátil>:8001`; P15 empieza con el plano en blanco |
 | Bluetooth | 🟡 | Se corta si el portátil está lejos; al cortarse, el robot sigue con la última velocidad. Portátil en el centro |
 
@@ -112,7 +112,7 @@ El circuito se rehízo con mesas tumbadas y cajas (no se mueven). Todo lo medido
 | La odometría acumula 20-50 cm y varios grados en el recorrido completo | Todo el recorrido | 🟡 Se compensa cuadrándose con las paredes y con márgenes; no hay corrección absoluta hasta poner las marcas ArUco |
 | Los IR casi no ven el cubo de agua (plástico azul brillante) ni miden bien la pared del aula (madera brillante) | Cubo (95, 50) y pared de arriba | 🟡 El cubo está en `museo.json` y la ruta lo evita; en la pared del aula se toca a propósito y se retrocede |
 | El piloto falla en pasillos de 44-50 cm (a veces «bloqueado» o roce suave) | `robot/piloto.py`, solo visto en el simulador | 🟡 Abierto |
-| P11 no entra en las salas: rebota en el centro de la sala principal | `laboratorio/p11_mapa_ir.py` | 🟡 Usar P12 para mapear |
+| P11 no entra en las salas: rebota en el centro de la sala principal | P11 (borrado el 25/11) | Ya no aplica |
 | P11 y P12 se cortan con un error de `imshow` | Carpetas con tildes o «º» | ✅ Lanzar con `--sin-ventana` |
 | Si P12 no empieza acoplado, todo el plano queda girado y va a la sala equivocada | Arranque de P12 | ✅ Empezar siempre acoplado |
 | Al cerrar el programa con el robot en marcha puede seguir moviéndose unos segundos | Cualquier prueba | ✅ Levantar el robot para pararlo (se para solo) |
@@ -150,8 +150,8 @@ servir para el problema de acoplarse de P17.
 | Coordenadas de la sala de los dinosaurios | ✅ (110, −144) cm | Medida varias veces con la ruta guiada; sin centrar |
 | Coordenadas de la sala de Da Vinci | ✅ (350, −30 a 10) cm | Se entra **por arriba de la caja de la punta de NIRYO**: recto hasta NIRYO, retrocede 40, sube, derecha hasta la pared del fondo y baja. Sin centrar |
 | P12 ruta guiada (`laboratorio/p12_ruta_guiada.py`): girar 90° y recto hasta pared | ✅ dinosaurios · ✅ Da Vinci · 🟡 vuelta y acople | `--tramo completo`: todo y vuelta a la base. Arrancar **acoplado** y con `--sin-ventana`. Toca a propósito la pared del aula (único toque intencionado). En el pasillo de Da Vinci va demasiado pegado a la pared exterior |
-| P11 mapa con los IR por rebotes | 🟡 | Funciona pero va en zigzag y no entra en las salas; mejor la ruta guiada |
-| P10 ruta por coordenadas fijas | ❌ | Necesita un plano exacto; sustituida por P12 |
+| P11 mapa con los IR por rebotes | ❌ borrado el 25/11 | Iba en zigzag y no entraba en las salas |
+| P10 ruta por coordenadas fijas | ❌ borrado el 25/11 | Necesitaba un plano exacto |
 | Vista en directo del mapa (`laboratorio/en_directo.py`) | ✅ | Ventana y web en `http://<ip del portátil>:8001` |
 1. **Pasillo de entrada a Da Vinci: va demasiado pegado a la pared exterior de cartón** (la del fondo, por
    `acercarse(8)`). Centrarlo midiendo los dos lados con los IR al bajar, o dejar más distancia comprobando que no
