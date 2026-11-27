@@ -63,7 +63,7 @@ pared exterior de cartón.
 | Conexión, IR (sensor central recalibrado), odometría | ✅ | P01, P02, P03 |
 | Base de carga | ✅ | 3 de 3, también desde 2 m (P07). `desacoplar` tiene límite de 45 s porque el SDK a veces no responde |
 | Movimientos propios con rampas (`robot/create3.py`) | ✅ | Giro de 360° con −0,1° de error |
-| Cámara: altura 35 cm, calibración 0,59 px | ✅ | Portátil **recto y centrado**, pantalla en el borde de atrás |
+| Cámara en el soporte sobre el robot | ✅ | 27/11: portátil en el soporte con la tapa bajada, mirando al suelo: **43,5 cm de altura y 16,3° hacia abajo** (`config.py`), medido con `laboratorio/p18_ajustar_camara.py` (papelera a distancia conocida) y comprobado con las baldosas. Ve el suelo desde 57 cm. La calibración de la lente (0,59 px) no cambia. Si se mueve la tapa, repetir P18 |
 | Rodear obstáculos (`robot/piloto.py`) | 🟡 | 24/11: ya no se queda girando con paredes cerca (gira en el sitio sin repulsión; solo cuenta como obstáculo lo que está en su pasillo). Salir de Da Vinci ✅ en el robot. Pasillos de 44-50 cm: aún falla en el simulador. Con el portátil encima **sin volver a probar** |
 | Acoplarse al volver de una ruta larga | 🟡 | Desde 1,2-2 m y de frente ✅. Llegando cerca (40-60 cm) y de lado ❌. Arreglo en P12 (punto de espera a 1,5 m y reintentos) **sin probar** |
 | Modo sin portátil (`laboratorio/comun.modo_sin_portatil`) | ✅ | Robot solo: 15 cm/s, frenada casi inmediata, parada a 15 cm |
@@ -79,7 +79,10 @@ El circuito se rehízo con mesas tumbadas y cajas (no se mueven). Todo lo medido
 | P15 seguir los bordes chocando por la derecha (`laboratorio/p15_bordes.py`) | ✅ | 8 cm/s, sale de la base marcha atrás 30 cm + media vuelta. Guarda los datos cada 20 s y al final, con fecha. `--continuar <json>` sigue una vuelta cortada. Modo IR a distancia (`--con-ir`): 🟡 |
 | P16 ronda por el borde con el plano (`laboratorio/p16_ronda_borde.py`) | ✅ a 15 cm/s | Ruta a 5 cm de las paredes (11 cm en extremos y esquinas), posición corregida con el IR de la derecha, escudo de IR a 4 cm. Vuelta completa sin paradas el 24/11 y el 27/11 desde la base nueva (16,9 m en 147 s). A 30 cm/s sin probar |
 | P17 vigilar las salas con el plano (`laboratorio/p17_vigilar_salas.py`, `laboratorio/navegacion.py`) | ✅ validado por Adrián (27/11) | Sale de la base, va por A* a dinosaurios → detrás del cubo → Da Vinci → delante del cubo, vigila en cada sala (giro de 360°), vuelve a una zona de espera a 1 m de la base y se acopla (3 intentos). Esquiva obstáculos nuevos replanificando (probado con una caja). **Con el portátil encima** (`--con-portatil`): esquinas a 6 cm, holgura 2 cm; misión completa a 8 cm/s. Sin probar en el robot: 12 cm/s por defecto con portátil y bajar a 5 cm/s en pasos estrechos (la entrada de los dinosaurios es muy justa) |
-| Cubo de agua y margen de la esquina de Da Vinci en `museo.json` | ✅ | Cubo en (103, 80), radio 16, medido con los IR. `margenes_extra`: el extremo de la pared central de Da Vinci se rodea con más margen. Los IR leen 16-28 cm de ruido en Da Vinci (luz): umbral de obstáculo a 12 cm (14 con portátil) |
+| P17 con cámara (`--camara`, `laboratorio/vigilancia_camara.py`) | 🟡 EN DESARROLLO | En cada sala: aprende el suelo de esa sala, 8 vistas de 45°, sitúa en el plano lo que sobresale del suelo (≤ 2 m) y lo apunta en la sala que le toca por coordenadas (fuera de Da Vinci y dinosaurios = sala principal). Referencia = museo vacío (`datos/vigilancia/referencia.json`): todo lo nuevo es **POSIBLE EXPLOSIVO**; lo que falta, **POSIBLE ROBO**; personas dentro del circuito, **INTRUSO**. Lo pinta en el mapa en directo. 27/11: detectó el cuadrado negro de los dinosaurios y mandó el aviso con foto a Telegram; el de Da Vinci lo vio pero lo descartaba el filtro de paredes (ya bajado a 3 cm, sin probar). Fotos de cada vista en `datos/capturas/vistas_*` |
+| Avisos por Telegram (`--telegram`) | ✅ | Bot BOT-RA al grupo «Robot Vigilante · RA» (datos en `.env`, nunca en GitHub): alertas con foto y resumen al final de cada ronda (el resumen, sin probar). 27/11: llegó el aviso del posible explosivo |
+| Mapa en directo para el equipo | ✅ | `http://<ip del portátil>:8001` desde otro portátil de la misma red (27/11: 10.10.15.6). Muestra robot, camino, salas, obstáculos nuevos y lo que encuentra la cámara |
+| Columna (antes «cubo de agua») y margen de la esquina de Da Vinci en `museo.json` | ✅ | Columna fija en (103, 80), radio 16, medida con los IR. `margenes_extra`: el extremo de la pared central de Da Vinci se rodea con más margen. Los IR leen 16-28 cm de ruido en Da Vinci (luz): umbral de obstáculo a 12 cm (14 con portátil) |
 | Plano a partir de los choques (`laboratorio/mapa_choques.py`) | ✅ | Endereza cada vuelta por separado (la 2.ª venía girada 22°). Plano final: `laboratorio/mapeos/plano_mesas.py` |
 | Datos de las vueltas | ✅ | `laboratorio/mapeos/bordes_20261124_172958.json` y `..._173700.json` |
 | Copias de seguridad del plano | ✅ | `laboratorio/mapeos/museo_mesas_2026-11-27_ORO.json` (actual: base nueva, cubo, ronda) y `..._2026-11-24_ORO.json` (paredes medidas). Solo lectura. **No tocarlas**: si `museo.json` se estropea, se copia de la del 27/11 |
@@ -126,10 +129,7 @@ dibuja el plano.
 
 ## Pendiente (en este orden)
 
-1. Probar con el robot los ajustes de P17 con portátil (12 cm/s y 5 cm/s en pasos estrechos).
-2. Cámara: recalibrarla con el soporte nuevo (va más alta que 35 cm) y vigilar con ella en cada sala.
-3. Marcas ArUco y misión completa (`main.py`) con el plano nuevo.
-4. Informe final: entrega el 08/12/2026 a las 14:00.
+Ver la tabla «Próximo día» al final de `laboratorio/resultados.md` (27/11).
 
 Resuelto el 24/11: por dónde se entra a Da Vinci, pasar por el cubo de agua sin chocar (la vuelta va por debajo) y
 separarse de la pared después de cuadrarse (en la pared del aula, tocándola y retrocediendo).

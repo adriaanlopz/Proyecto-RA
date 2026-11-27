@@ -28,7 +28,7 @@ def circulo(x, y, r, lados=12):
 
 
 def paredes_con_base(museo):
-    """Paredes del plano, la base (caja de 12 x 36 cm pegada a su pared) y los obstáculos fijos (cubo de agua...)."""
+    """Paredes del plano, la base (caja de 12 x 36 cm pegada a su pared) y los obstáculos fijos (la columna...)."""
     bx, by = museo.get("base", [-36, 0])
     paredes = museo["paredes"] + [[bx, by - 18, bx + 12, by - 18], [bx + 12, by - 18, bx + 12, by + 18],
                                   [bx + 12, by + 18, bx, by + 18]]
@@ -128,8 +128,8 @@ class Planificador:
 
     def _celda_libre_cercana(self, f, c):
         mejor, cual = None, None
-        for df in range(-15, 16):
-            for dc in range(-15, 16):
+        for df in range(-40, 41):
+            for dc in range(-40, 41):
                 ff, cc = f + df, c + dc
                 if 0 <= ff < self.alto and 0 <= cc < self.ancho and self.dist[ff, cc] >= self.holgura:
                     d = df * df + dc * dc

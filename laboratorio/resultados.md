@@ -360,3 +360,30 @@ Falsos obstáculos en Da Vinci: ruido de los IR (16-28 cm sin nada cerca, por la
 
 ![Vigilancia con el portátil encima](mapeos/vigilancia_portatil_2026-11-27.png)
 
+### 27/11 tarde · Vigilancia con la cámara y avisos por Telegram (P17 `--camara`)
+
+| Prueba | Resultado |
+|---|---|
+| Ajuste de la cámara con el soporte (P18), tapa recta | 44,5 cm y 1°: solo veía el suelo desde 1,1 m y en Da Vinci solo paredes |
+| Ajuste con la tapa bajada | ✅ 43,5 cm y 16,3°; la junta de baldosas a 88 cm sale a 89 cm. Ve el suelo desde 57 cm |
+| Rondas con cámara y portátil encima | ✅ Navegación y acople perfectos en todas (salvo dos cortes de Bluetooth) |
+| Falsos «se mueve» | Temblor del portátil tras girar: ahora espera 1,2 s y, si se mueven más de 3 zonas a la vez, es la cámara |
+| Personas fuera del circuito | Se veían por encima de los cartones y por los huecos: ahora solo cuenta lo que cae dentro del plano |
+| Objetos blancos o negros no detectados | El suelo se aprendía una vez al salir y la luz cambia por zonas: ahora se aprende en cada sala y sin contar lo muy oscuro |
+| Ronda final (museo vacío como referencia) | ✅ **POSIBLE EXPLOSIVO** en la sala de los dinosaurios (cuadrado negro, 12 × 18 cm a 0,8 m) y **mensaje con foto en Telegram**. Se cortó el Bluetooth justo después |
+
+![Aviso de posible explosivo](imagenes/posible_explosivo_2026-11-27.jpg)
+
+## Próximo día
+
+| # | Qué | Por qué |
+|---|---|---|
+| 1 | Repetir la ronda con cámara y Telegram completa (las dos salas) | Comprobar los últimos arreglos: filtro de paredes a 3 cm (Da Vinci) y no aprender lo oscuro como suelo; y el resumen final por Telegram |
+| 2 | Bluetooth estable | Se cortó 3 veces el 27/11, una justo después de mandar la foto por Telegram: probar a mandar los avisos con el robot parado y reintentar la conexión sin abortar la ronda |
+| 3 | Persecución de verdad | Ahora solo avisa «activaría la persecución»: ir hacia el intruso con el plano y los IR (`persecucion/protocolo.py` ya existe y está probado en el simulador) |
+| 4 | Fotos de la ronda en el mapa del compañero | Que el mapa en directo enseñe la última foto de cada aviso, no solo la marca |
+| 5 | Comparar rondas de verdad (obras) | Hacer una ronda de referencia con obras y otra quitando una: probar el «POSIBLE ROBO» |
+| 6 | Velocidad con portátil a 12 cm/s y 5 cm/s en pasos estrechos | Ajuste hecho, sin probar en el robot |
+| 7 | Misión completa con `main.py` (gemelo y visor 3D) usando P17 y el plano nuevo | Juntar todo como en el simulador; marcas ArUco solo si hacen falta para relocalizarse |
+| 8 | Informe final | Entrega el 08/12/2026 a las 14:00 |
+

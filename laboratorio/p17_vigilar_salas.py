@@ -44,6 +44,9 @@ def argumentos():
     p.add_argument("--pausa", type=float, default=3.0, help="segundos vigilando en cada sala, además del giro")
     p.add_argument("--sin-salida", action="store_true", help="no sale de la base: empieza en (0, 0)")
     p.add_argument("--sin-acoplar", action="store_true", help="al volver se queda delante de la base")
+    p.add_argument("--camara", action="store_true", help="vigila con la cámara en cada sala (portátil encima)")
+    p.add_argument("--memorizar", action="store_true", help="con --camara: esta ronda es la primera (referencia)")
+    p.add_argument("--telegram", action="store_true", help="con --camara: manda los avisos por el bot de Telegram")
     p.add_argument("--sin-ventana", action="store_true")
     return p.parse_args()
 
@@ -59,6 +62,7 @@ if ARGS.velocidad is None:
 class Mision:
     def __init__(self, robot, museo):
         self.robot = robot
+        self.camara = None
         self.museo = museo
         self.paredes = paredes_con_base(museo)
         self.plan = Planificador(self.paredes, config.RADIO_ROBOT_CM + EXTRA_CM + ARGS.holgura,
@@ -93,7 +97,8 @@ class Mision:
                      puntos=[(x + r * math.cos(a / 8 * math.pi), y + r * math.sin(a / 8 * math.pi))
                              for x, y, r in self.plan.obstaculos for a in range(16)],
                      marcas=[(s, self.museo["puntos_medidos"][s]["x"], self.museo["puntos_medidos"][s]["y"])
-                             for s in self.ronda], robot=(pose.x, pose.y, pose.theta))
+                             for s in self.ronda] + (self.camara.marcas_mapa if self.camara else []),
+                     robot=(pose.x, pose.y, pose.theta))
         if forzar:
             return self.vista.actualizar(self.robot.ahora(), forzar=True, **capas)
         if self.dibujo is None or self.dibujo.done():
@@ -130,11 +135,14 @@ class Mision:
             while i < n - 1 and math.dist(ruta[i + 1], (pose.x, pose.y)) <= math.dist(ruta[i], (pose.x, pose.y)):
                 i += 1
             falta = math.dist((pose.x, pose.y), ruta[-1])
-            if falta < 6.0:
+            delante = min(ir[3], ir[2], ir[4])
+            ocupado = falta < 80.0 and delante < UMBRAL_OBSTACULO_CM + EXTRA_CM / 3
+            if falta < 6.0 or ocupado:
                 await self.robot.parar()
                 self.v_ant = self.w_ant = 0.0
+                if ocupado:
+                    self.avisar(f"Hay algo donde iba a parar (a {delante:.0f} cm): me quedo aquí.")
                 return "ok"
-            delante = min(ir[3], ir[2], ir[4])
             sx = pose.x + 17 * math.cos(math.radians(pose.theta))
             sy = pose.y + 17 * math.sin(math.radians(pose.theta))
             esperado = min(rayo(self.paredes, sx, sy, pose.theta + d, 80.0) for d in (-35, -20, -10, 0, 10, 20, 35))
@@ -225,11 +233,30 @@ class Mision:
         self.avisar(f"Demasiados obstáculos camino de {nombre}: lo dejo.")
         return False
 
+    async def hueco_para_girar(self):
+        """Antes de girar sobre sí mismo: si algo está muy cerca (las esquinas del portátil barren un círculo),
+        retrocede un poco."""
+        for _ in range(3):
+            ir = await self.robot.leer_ir()
+            if min(ir) >= 6.0 + EXTRA_CM:
+                return
+            self.avisar(f"Algo a {min(ir):.0f} cm: retrocedo 10 cm antes de girar.")
+            await self.robot.avanzar(-10)
+
     async def vigilar(self, nombre):
+        await self.hueco_para_girar()
+        if self.camara:
+            self.avisar(f"En {nombre}: vigilo con la cámara (8 vistas de 45°).")
+            await self.camara.mirar_sala(self.robot, lambda: self.leer_pose_mapa(), nombre)
+            return
         self.avisar(f"En {nombre}: vigilo (giro completo y {ARGS.pausa:.0f} s).")
         for _ in range(2):
             await self.robot.girar(180)
         await self.robot.esperar(ARGS.pausa)
+
+    async def leer_pose_mapa(self):
+        pose, _ = await self.leer()
+        return pose
 
     async def ejecutar(self):
         self.inicio = self.guardado = self.robot.ahora()
@@ -239,6 +266,24 @@ class Mision:
             await self.robot.girar(180)
         self.salida = salida_de(self.museo)
         self.loc.fijar(await self.robot.leer_pose(), self.salida)
+        if ARGS.camara:
+            from laboratorio.vigilancia_camara import VigilanciaCamara
+            fijos = [(o["x"], o["y"], o["radio"]) for o in self.museo.get("obstaculos", [])]
+            telegram = None
+            if ARGS.telegram:
+                import os
+                from dotenv import load_dotenv
+                from avisos.telegram import NotificadorTelegram
+                load_dotenv(config.RAIZ / ".env")
+                if os.getenv("TELEGRAM_TOKEN") and os.getenv("TELEGRAM_CHAT_ID"):
+                    telegram = NotificadorTelegram(os.getenv("TELEGRAM_TOKEN"), os.getenv("TELEGRAM_CHAT_ID"))
+                else:
+                    print("Sin TELEGRAM_TOKEN o TELEGRAM_CHAT_ID en .env: los avisos solo salen aquí.")
+            self.camara = VigilanciaCamara(self.plan, fijos, self.avisar, memorizar=ARGS.memorizar,
+                                           salas=self.museo.get("salas", []), telegram=telegram)
+            self.avisar("Cámara: aprendo el color del suelo." + (" Primera ronda: memorizo lo que hay."
+                        if self.camara.primera else " Comparo con la primera ronda."))
+            await self.camara.preparar()
         vistas = []
         for sala in self.ronda:
             punto = self.museo["puntos_medidos"][sala]
@@ -290,6 +335,9 @@ async def prueba(robot):
         await mision.dibujar(pose, forzar=True)
         print(f"Misión terminada en {robot.ahora() - mision.inicio:.0f} s · {len(mision.plan.obstaculos)} "
               f"obstáculos nuevos · datos en {CARPETA / mision.nombre}")
+        if mision.camara:
+            await mision.camara.resumen_final([e[1] for e in mision.eventos])
+            mision.camara.terminar()
         mision.vista.cerrar()
 
 

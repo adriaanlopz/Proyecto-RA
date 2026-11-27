@@ -116,7 +116,7 @@
   ],
   "obstaculos": [
     {
-      "nombre": "Cubo de agua (fijo)",
+      "nombre": "Columna (fija)",
       "x": 103,
       "y": 80,
       "radio": 16,
@@ -142,19 +142,19 @@
       "theta": -90,
       "estado": "Centro según el plano (sin probar)."
     },
-    "Detrás del cubo": {
+    "Detrás de la columna": {
       "x": 103,
       "y": 126,
       "theta": 0,
       "vigilar": false,
-      "estado": "Paso entre el cubo y la pared de arriba, por si hay algo."
+      "estado": "Paso entre la columna y la pared del aula, por si hay algo."
     },
-    "Delante del cubo": {
+    "Delante de la columna": {
       "x": 103,
       "y": 34,
       "theta": 0,
       "vigilar": false,
-      "estado": "Paso por delante del cubo (entre el cubo y la sala principal), a la vuelta."
+      "estado": "Paso por delante de la columna (entre la columna y la sala principal), a la vuelta."
     }
   },
   "estado_del_plano": "MEDIDO por choques (24/11/2026), error de unos 5 cm. Deducidas: la unión x = 154 entre y = -64 y -25 y parte de la cara norte de la pared de cajas. Salas puestas por la forma, sin confirmar.",
@@ -184,9 +184,9 @@
   ],
   "ronda_vigilancia": [
     "Sala de los dinosaurios",
-    "Detrás del cubo",
+    "Detrás de la columna",
     "Sala de Da Vinci",
-    "Delante del cubo"
+    "Delante de la columna"
   ],
   "salida": {
     "x": 17,
