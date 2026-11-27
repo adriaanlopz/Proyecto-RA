@@ -23,6 +23,7 @@ import numpy as np
 
 import config
 from field_tests.comun import con_robot, modo_sin_portatil
+from field_tests.navegacion import salida_de
 from field_tests.ruta_ensenada import Vista
 from mapa.localizador import Localizador
 from nucleo.geometria import normalizar_angulo
@@ -170,8 +171,9 @@ async def prueba(robot):
         print("Salgo de la base: 30 cm marcha atrás y media vuelta.")
         await robot.avanzar(-30)
         await robot.girar(180)
-    loc.fijar(await robot.leer_pose(), Pose(0.0, 0.0, 0.0))
-    i = min(range(n), key=lambda k: math.dist(ruta[k], (0.0, 0.0)))
+    inicio_pose = salida_de(museo)
+    loc.fijar(await robot.leer_pose(), inicio_pose)
+    i = min(range(n), key=lambda k: math.dist(ruta[k], (inicio_pose.x, inicio_pose.y)))
     hecho, lento_hasta, dibujo = 0, 0.0, None
     anterior, v_ant, w_ant = None, 0.0, 0.0
     camino, muestras, choques = [], [], []

@@ -13,6 +13,13 @@ import config
 CELDA_CM = 2.0
 
 
+def salida_de(museo):
+    """Pose (x, y, theta) del robot recién salido de la base, en el plano. Si no está, (0, 0, 0)."""
+    from nucleo.tipos import Pose
+    s = museo.get("salida", {})
+    return Pose(float(s.get("x", 0.0)), float(s.get("y", 0.0)), float(s.get("theta", 0.0)))
+
+
 def circulo(x, y, r, lados=12):
     """Polígono de `lados` lados alrededor de un círculo, como paredes."""
     puntos = [(x + r * math.cos(2 * math.pi * k / lados), y + r * math.sin(2 * math.pi * k / lados))
@@ -73,7 +80,8 @@ def correccion_ir(paredes, pose, ir):
 class Planificador:
     """Rejilla de CELDA_CM con la distancia a la pared más cercana; A* por las celdas a más de `holgura` cm."""
 
-    def __init__(self, paredes, holgura, margenes_extra=()):
+    def __init__(self, paredes, holgura, margenes_extra=(), radio=None):
+        self.radio = radio or config.RADIO_ROBOT_CM
         self.paredes = paredes
         self.holgura = holgura
         self.obstaculos = []
@@ -133,7 +141,7 @@ class Planificador:
         """Lista de puntos (cm) cada CELDA_CM desde `desde` hasta `hasta`, o None si no hay paso."""
         inicio, fin = self.a_celda(*desde), self.a_celda(*hasta)
         cerca = 40.0 / CELDA_CM
-        minimo = config.RADIO_ROBOT_CM + 2.0
+        minimo = self.radio + 2.0
 
         def pasable(ff, cc):
             """Lejos de las paredes; o, en los 40 cm de la salida y de la llegada, al menos sin tocarlas."""

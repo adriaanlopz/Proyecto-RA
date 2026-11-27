@@ -112,7 +112,7 @@
   ],
   "base": [
     -36,
-    0
+    68
   ],
   "obstaculos": [
     {
@@ -148,6 +148,13 @@
       "theta": 0,
       "vigilar": false,
       "estado": "Paso entre el cubo y la pared de arriba, por si hay algo."
+    },
+    "Delante del cubo": {
+      "x": 103,
+      "y": 34,
+      "theta": 0,
+      "vigilar": false,
+      "estado": "Paso por delante del cubo (entre el cubo y la sala principal), a la vuelta."
     }
   },
   "estado_del_plano": "MEDIDO por choques (24/11/2026), error de unos 5 cm. Deducidas: la unión x = 154 entre y = -64 y -25 y parte de la cara norte de la pared de cajas. Salas puestas por la forma, sin confirmar.",
@@ -178,6 +185,13 @@
   "ronda_vigilancia": [
     "Sala de los dinosaurios",
     "Detrás del cubo",
-    "Sala de Da Vinci"
-  ]
+    "Sala de Da Vinci",
+    "Delante del cubo"
+  ],
+  "salida": {
+    "x": 17,
+    "y": 68,
+    "theta": 0,
+    "estado": "27/11: base movida y pegada por dentro a la pared izquierda, a unos 90 cm de la pared del aula (fotos de el operador, error posible de unos 15 cm). Salida = robot acoplado (-13, 68) + 30 cm marcha atrás y media vuelta. Antes la base estaba en y = 0 y la salida en (0, 0)."
+  }
 }

@@ -24,6 +24,7 @@ from pathlib import Path
 
 import config
 from field_tests.comun import con_robot, modo_sin_portatil
+from field_tests.navegacion import salida_de
 from field_tests.ruta_ensenada import Vista
 from mapa.localizador import Localizador
 from nucleo.geometria import normalizar_angulo
@@ -163,7 +164,7 @@ async def prueba(robot):
         print("Salgo de la base: 30 cm marcha atrás y media vuelta.")
         await robot.avanzar(-30)
         await robot.girar(180)
-        loc.fijar(await robot.leer_pose(), Pose(0.0, 0.0, 0.0))
+        loc.fijar(await robot.leer_pose(), salida_de(json.loads(config.FICHERO_MUSEO.read_text(encoding="utf-8"))))
     robot.limpiar_eventos()
     if ARGS.salida > 0:
         print(f"Salida: giro a la derecha, bajo {ARGS.salida:.0f} cm y busco la pared de la base por debajo de ella.")

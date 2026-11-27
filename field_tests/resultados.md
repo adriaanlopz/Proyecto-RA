@@ -344,3 +344,19 @@ Datos e imagen: `mapeos/ronda_5cm_2026-11-24.*`. A 30 cm/s no se ha vuelto a pro
 | 3.º (escudo de IR que manda sobre la ruta, margen extra en esa esquina, cubo en el plano) | Ronda completa: dinosaurios, detrás del cubo, Da Vinci y vuelta. Fallos: dos falsos obstáculos dentro de Da Vinci y **no se acopla** |
 
 Datos: `datos/recorridos/vigilancia_*.json` (no se suben). Pendiente: acoplarse al volver y que la posición no se desvíe dentro de Da Vinci.
+
+## 27/11/2026 · Base nueva y vigilancia con el portátil encima
+
+| Prueba | Resultado |
+|---|---|
+| Base movida (pegada por dentro a la pared izquierda, y = 68), medida con fotos | ✅ P16 desde ahí: vuelta completa, 16,9 m en 147 s, 0 paradas |
+| P17 sin portátil, acoplándose desde una zona de espera a 1 m (idea de P12) | ✅ Misión completa y acoplado al primer intento |
+| P17 con una caja delante de la base | ✅ La esquivó sin tocarla |
+| P17 con el portátil encima (`--con-portatil`, 8 cm/s) | ✅ Misión completa (dinosaurios, detrás del cubo, Da Vinci, delante del cubo) y acoplado al primer intento. A punto de rozar con el portátil al salir de los dinosaurios: entrada muy justa |
+
+Falsos obstáculos en Da Vinci: ruido de los IR (16-28 cm sin nada cerca, por la luz). Umbral de obstáculo a 12 cm
+(14 con portátil) y escudo a 8 cm (11 con portátil). Datos: `mapeos/ronda_5cm_base_nueva_2026-11-27.*` y
+`mapeos/vigilancia_portatil_2026-11-27.*`.
+
+![Vigilancia con el portátil encima](mapeos/vigilancia_portatil_2026-11-27.png)
+
