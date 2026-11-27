@@ -206,6 +206,7 @@ class Zona(unittest.TestCase):
         self.gemelo = Gemelo(salas=[{"nombre": "Sala 1", "x0": 0, "y0": -100, "x1": 300, "y1": 100}])
 
     def test_ignora_lo_que_esta_fuera_del_museo(self):
+        import config
         from nucleo.tipos import Observacion
         from vigilancia.zona import intrusos_en_zona, objetos_vigilados
         robot = Pose(250, 0, 0)
@@ -217,7 +218,7 @@ class Zona(unittest.TestCase):
         ])
         dentro = intrusos_en_zona(self.gemelo, robot, observacion)
         self.assertEqual(len(dentro), 1)
-        self.assertAlmostEqual(dentro[0][1][0], 290.0)
+        self.assertAlmostEqual(dentro[0][1][0], 250.0 + 30.0 + config.CAMARA_A_CENTRO_CM)
         self.assertEqual(len(objetos_vigilados(self.gemelo, robot, observacion)), 1)
 
     def test_marcas_propias_y_clases_ignoradas(self):

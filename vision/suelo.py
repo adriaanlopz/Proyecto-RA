@@ -32,8 +32,11 @@ class Bulto:
 class ModeloSuelo:
     """Color del suelo en el espacio Lab: a y b (el tono, que casi no cambia con las sombras) y L (la luz)."""
 
-    def __init__(self, franja=0.12, margen_lateral=0.2, tolerancia=0.03):
+    def __init__(self, franja=0.12, margen_lateral=0.2, tolerancia=0.03, luz_minima=70):
         self.franja = franja
+        # No aprende como suelo lo muy oscuro (L de Lab < luz_minima de 255): si un objeto negro cae en la
+        # franja de abajo, no pasa a ser «suelo» (27/11, cuadrados negros en las salas).
+        self.luz_minima = luz_minima
         self.margen_lateral = margen_lateral
         self.tolerancia = tolerancia
         self.olvidar()
@@ -57,8 +60,12 @@ class ModeloSuelo:
         lab = self._lab(imagen)
         alto, ancho = lab.shape[:2]
         zona = lab[int(alto * (1 - self.franja)):, int(ancho * self.margen_lateral):int(ancho * (1 - self.margen_lateral))]
-        np.add.at(self.hist_ab, (zona[..., 1].ravel() >> 3, zona[..., 2].ravel() >> 3), 1)
-        np.add.at(self.hist_l, zona[..., 0].ravel() >> 4, 1)
+        zona = zona.reshape(-1, 3)
+        claros = zona[zona[:, 0] >= self.luz_minima]
+        if len(claros) > 0.3 * len(zona):
+            zona = claros
+        np.add.at(self.hist_ab, (zona[:, 1] >> 3, zona[:, 2] >> 3), 1)
+        np.add.at(self.hist_l, zona[:, 0] >> 4, 1)
         self.fotos += 1
         self._tablas = None
 
