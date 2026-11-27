@@ -40,7 +40,7 @@ conexión). Si da «Unreachable», **reiniciar el robot** (botón central 10 s y
 portátil, cerca del centro del circuito: lejos se corta el Bluetooth. Si la carpeta del proyecto tiene tildes o «º»,
 lanzar las pruebas P11 y P12 con `--sin-ventana` (OpenCV no abre imágenes en esas rutas).
 
-## Estado por partes (24/11/2026, tarde)
+## Estado por partes (27/11/2026)
 
 Última sesión: `laboratorio/resultados.md`, «Sesión 5». Resumen rápido: el robot (sin el portátil encima) hace el
 recorrido completo base → dinosaurios → inicio → Da Vinci → base **sin choques** con `--tramo completo`; lo que falla
@@ -75,14 +75,14 @@ El circuito se rehízo con mesas tumbadas y cajas (no se mueven). Todo lo medido
 
 | Parte | Estado | Notas |
 |---|---|---|
-| `museo.json` | ✅ medido por choques (validado por Adrián) | Error de unos 5 cm. Dos tramos deducidos (ver `estado_del_plano` y `paredes_nota`). Salas puestas por la forma, sin confirmar |
+| `museo.json` | ✅ medido por choques (validado por Adrián) | Error de unos 5 cm. **27/11: base movida** a la pared izquierda en y = 68 (`base`), salida del robot en (17, 68) (`salida`): P15, P16 y P17 arrancan desde ahí. Dos tramos deducidos (ver `estado_del_plano` y `paredes_nota`). Salas puestas por la forma |
 | P15 seguir los bordes chocando por la derecha (`laboratorio/p15_bordes.py`) | ✅ | 8 cm/s, sale de la base marcha atrás 30 cm + media vuelta. Guarda los datos cada 20 s y al final, con fecha. `--continuar <json>` sigue una vuelta cortada. Modo IR a distancia (`--con-ir`): 🟡 |
-| P16 ronda por el borde con el plano (`laboratorio/p16_ronda_borde.py`) | ✅ a 15 cm/s | Ruta a 5 cm de las paredes (11 cm en extremos y esquinas), posición corregida con el IR de la derecha, escudo de IR a 4 cm. Vuelta completa: 16,9 m en 153 s, 0 paradas. A 30 cm/s sin probar con los últimos cambios |
-| P17 vigilar las salas con el plano (`laboratorio/p17_vigilar_salas.py`, `laboratorio/navegacion.py`) | 🟡 EN DESARROLLO | Sale de la base, va por A* a dinosaurios, detrás del cubo y Da Vinci, vigila (giro de 360°) y vuelve. En el robot: hizo la ronda entera, pero **no se acopla** al volver (P17 se para a 30 cm de la base; según las notas de P12, la orden de acoplar falla tan cerca: probar el punto de espera a 1,5 m) y vio obstáculos que no había dentro de Da Vinci (posición desviada). Esquiva obstáculos nuevos replanificando (probado en el simulador). Adrián no lo da por bueno todavía |
-| Cubo de agua y margen de la esquina de Da Vinci en `museo.json` | 🟡 | Cubo en (103, 80), radio 16, medido con los IR en P17. `margenes_extra`: el extremo de la pared central de Da Vinci se rodea con más margen. La copia de oro del plano no los tiene |
+| P16 ronda por el borde con el plano (`laboratorio/p16_ronda_borde.py`) | ✅ a 15 cm/s | Ruta a 5 cm de las paredes (11 cm en extremos y esquinas), posición corregida con el IR de la derecha, escudo de IR a 4 cm. Vuelta completa sin paradas el 24/11 y el 27/11 desde la base nueva (16,9 m en 147 s). A 30 cm/s sin probar |
+| P17 vigilar las salas con el plano (`laboratorio/p17_vigilar_salas.py`, `laboratorio/navegacion.py`) | ✅ validado por Adrián (27/11) | Sale de la base, va por A* a dinosaurios → detrás del cubo → Da Vinci → delante del cubo, vigila en cada sala (giro de 360°), vuelve a una zona de espera a 1 m de la base y se acopla (3 intentos). Esquiva obstáculos nuevos replanificando (probado con una caja). **Con el portátil encima** (`--con-portatil`): esquinas a 6 cm, holgura 2 cm; misión completa a 8 cm/s. Sin probar en el robot: 12 cm/s por defecto con portátil y bajar a 5 cm/s en pasos estrechos (la entrada de los dinosaurios es muy justa) |
+| Cubo de agua y margen de la esquina de Da Vinci en `museo.json` | ✅ | Cubo en (103, 80), radio 16, medido con los IR. `margenes_extra`: el extremo de la pared central de Da Vinci se rodea con más margen. Los IR leen 16-28 cm de ruido en Da Vinci (luz): umbral de obstáculo a 12 cm (14 con portátil) |
 | Plano a partir de los choques (`laboratorio/mapa_choques.py`) | ✅ | Endereza cada vuelta por separado (la 2.ª venía girada 22°). Plano final: `laboratorio/mapeos/plano_mesas.py` |
 | Datos de las vueltas | ✅ | `laboratorio/mapeos/bordes_20261124_172958.json` y `..._173700.json` |
-| Copia de seguridad del plano | ✅ | `laboratorio/mapeos/museo_mesas_2026-11-24_ORO.json` (solo lectura). **No tocarla**: si `museo.json` se estropea, se copia de aquí |
+| Copias de seguridad del plano | ✅ | `laboratorio/mapeos/museo_mesas_2026-11-27_ORO.json` (actual: base nueva, cubo, ronda) y `..._2026-11-24_ORO.json` (paredes medidas). Solo lectura. **No tocarlas**: si `museo.json` se estropea, se copia de la del 27/11 |
 | P12 ruta guiada | ❌ para este circuito | Era del circuito de cartón. P10 y P11 se borraron el 25/11 (siguen en el historial de Git) |
 | P13/P14 enseñar una ruta con el teclado y repetirla | ❌ borrados el 25/11 | Iban muy mal en el robot; siguen en el historial de Git. De `ruta_ensenada.py` se usa la vista en directo (`Vista`) en P15, P16 y P17 |
 | Vista en directo del mapa (`laboratorio/en_directo.py`) | ✅ | Ventana y web en `http://<ip del portátil>:8001`; P15 empieza con el plano en blanco |
@@ -126,9 +126,9 @@ dibuja el plano.
 
 ## Pendiente (en este orden)
 
-1. Confirmar las salas del plano nuevo y llevar el robot a cada una con el plano medido.
-2. Calibrado y punto de recalibrado (aplazado por Adrián).
-3. Repetir con el portátil encima (márgenes grandes), poner las marcas ArUco y hacer la misión completa.
+1. Probar con el robot los ajustes de P17 con portátil (12 cm/s y 5 cm/s en pasos estrechos).
+2. Cámara: recalibrarla con el soporte nuevo (va más alta que 35 cm) y vigilar con ella en cada sala.
+3. Marcas ArUco y misión completa (`main.py`) con el plano nuevo.
 4. Informe final: entrega el 08/12/2026 a las 14:00.
 
 Resuelto el 24/11: por dónde se entra a Da Vinci, pasar por el cubo de agua sin chocar (la vuelta va por debajo) y

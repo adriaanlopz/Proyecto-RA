@@ -85,7 +85,8 @@ def dibujar(museo, salida, camino=None, titulo="Circuito del laboratorio", punto
         ax.add_patch(plt.Circle((rx, ry), 17, color="#111827", alpha=0.85, zorder=9))
         ax.arrow(rx, ry, 24 * math.cos(math.radians(rt)), 24 * math.sin(math.radians(rt)), width=3,
                  color="#f97316", zorder=10)
-    ax.scatter([0], [0], marker="^", s=120, color="#16a34a", zorder=7, label="salida (mirando a +x)")
+    sx, sy = museo.get("salida", {}).get("x", 0), museo.get("salida", {}).get("y", 0)
+    ax.scatter([sx], [sy], marker="^", s=120, color="#16a34a", zorder=7, label="salida (mirando a +x)")
     ax.set_xlim(x0, x1)
     ax.set_ylim(y0, y1)
     ax.set_aspect("equal")

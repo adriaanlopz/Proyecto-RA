@@ -19,21 +19,28 @@ import time
 
 import config
 from laboratorio.comun import con_robot, modo_sin_portatil
-from laboratorio.navegacion import Planificador, correccion_ir, paredes_con_base, rayo
+from laboratorio.navegacion import Planificador, correccion_ir, paredes_con_base, rayo, salida_de
 from laboratorio.ruta_ensenada import Vista
 from mapa.localizador import Localizador
 from nucleo.geometria import normalizar_angulo
 from nucleo.tipos import Pose
 
 FRENADA_CM_S2 = 50.0
+UMBRAL_OBSTACULO_CM = 12.0  # los IR dan 16-28 cm de ruido en zonas con luz (Da Vinci, 27/11)
+ESCUDO_CM = 8.0
+VELOCIDAD_PASO_ESTRECHO = 5.0  # entrada de los dinosaurios y paso de Da Vinci: justos con el portátil
+DISTANCIA_ESPERA_CM = 96.0  # delante de la base; la orden de acoplar falla si empieza cerca (notas de P12)
 CARPETA = config.DATOS / "recorridos"
 RONDA_POR_DEFECTO = ["Sala de los dinosaurios", "Sala de Da Vinci"]
 
 
 def argumentos():
     p = argparse.ArgumentParser()
-    p.add_argument("--velocidad", type=float, default=15.0, help="cm/s en las rectas")
-    p.add_argument("--holgura", type=float, default=6.0, help="cm entre el robot y la pared en el camino planificado")
+    p.add_argument("--velocidad", type=float, default=None, help="cm/s en las rectas (15; 10 con el portátil)")
+    p.add_argument("--con-portatil", action="store_true", help="con el portátil encima: más sitio, más despacio")
+    p.add_argument("--sobresale", type=float, default=6.0,
+                   help="cm que sobresalen las esquinas del portátil (MSI Katana 15 en el soporte: 5-6 cm)")
+    p.add_argument("--holgura", type=float, default=None, help="cm entre el robot y la pared en el camino (6; 2 con el portátil)")
     p.add_argument("--pausa", type=float, default=3.0, help="segundos vigilando en cada sala, además del giro")
     p.add_argument("--sin-salida", action="store_true", help="no sale de la base: empieza en (0, 0)")
     p.add_argument("--sin-acoplar", action="store_true", help="al volver se queda delante de la base")
@@ -42,6 +49,11 @@ def argumentos():
 
 
 ARGS = argumentos()
+EXTRA_CM = ARGS.sobresale if ARGS.con_portatil else 0.0
+if ARGS.holgura is None:
+    ARGS.holgura = 2.0 if ARGS.con_portatil else 6.0
+if ARGS.velocidad is None:
+    ARGS.velocidad = 12.0 if ARGS.con_portatil else 15.0
 
 
 class Mision:
@@ -49,8 +61,8 @@ class Mision:
         self.robot = robot
         self.museo = museo
         self.paredes = paredes_con_base(museo)
-        self.plan = Planificador(self.paredes, config.RADIO_ROBOT_CM + ARGS.holgura,
-                                 museo.get("margenes_extra", []))
+        self.plan = Planificador(self.paredes, config.RADIO_ROBOT_CM + EXTRA_CM + ARGS.holgura,
+                                 museo.get("margenes_extra", []), radio=config.RADIO_ROBOT_CM + EXTRA_CM)
         self.ronda = museo.get("ronda_vigilancia", RONDA_POR_DEFECTO)
         self.loc = Localizador()
         self.vista = Vista(museo, "Vigilancia de las salas · en directo", ["Va a cada sala por el plano"],
@@ -122,11 +134,11 @@ class Mision:
                 await self.robot.parar()
                 self.v_ant = self.w_ant = 0.0
                 return "ok"
-            delante = min(ir[3], ir[2] * 0.85, ir[4] * 0.85)
+            delante = min(ir[3], ir[2], ir[4])
             sx = pose.x + 17 * math.cos(math.radians(pose.theta))
             sy = pose.y + 17 * math.sin(math.radians(pose.theta))
             esperado = min(rayo(self.paredes, sx, sy, pose.theta + d, 80.0) for d in (-35, -20, -10, 0, 10, 20, 35))
-            sospecha = delante < 18.0 and esperado > delante + 25.0 and falta > delante + 20.0
+            sospecha = delante < UMBRAL_OBSTACULO_CM + EXTRA_CM / 3 and esperado > delante + 25.0 and falta > delante + 20.0
             nuevo = sospecha and seguidas >= 1
             seguidas = seguidas + 1 if sospecha else 0
             atascado = ahora - quieto[0] > 15.0
@@ -155,6 +167,9 @@ class Mision:
                        for k in range(1, 15))
             v_max = min(ARGS.velocidad if giro < 25.0 else 10.0,
                         max(4.0, math.sqrt(2 * FRENADA_CM_S2 * max(0.0, falta - 3.0))))
+            f, c = self.plan.a_celda(pose.x, pose.y)
+            if self.plan.dist[f, c] < config.RADIO_ROBOT_CM + EXTRA_CM + 8.0:
+                v_max = min(v_max, VELOCIDAD_PASO_ESTRECHO)
             mirar = max(15.0, v_max)
             j, recorrido = i, 0.0
             while recorrido < mirar and j < n - 1:
@@ -166,14 +181,15 @@ class Mision:
                 v, w = 0.0, math.copysign(80.0, alfa)
             else:
                 v, w = v_max, math.degrees(2 * v_max * math.sin(math.radians(alfa)) / mirar)
-            cerca_der = min(ir[0], ir[1] * 0.8, ir[2] * 0.7)
-            cerca_izq = min(ir[6], ir[5] * 0.8, ir[4] * 0.7)
-            if cerca_der < 10.0 and cerca_izq < 10.0:
+            cerca_der = min(ir[0], ir[1], ir[2])
+            cerca_izq = min(ir[6], ir[5], ir[4])
+            escudo = ESCUDO_CM + EXTRA_CM / 2
+            if cerca_der < escudo and cerca_izq < escudo:
                 w, v = 8.0 * (cerca_izq - cerca_der), min(v, 6.0)
-            elif cerca_der < 10.0:
-                w, v = max(w, 8.0 * (10.0 - cerca_der)), min(v, 8.0)
-            elif cerca_izq < 10.0:
-                w, v = min(w, -8.0 * (10.0 - cerca_izq)), min(v, 8.0)
+            elif cerca_der < escudo:
+                w, v = max(w, 10.0 * (escudo - cerca_der)), min(v, 8.0)
+            elif cerca_izq < escudo:
+                w, v = min(w, -10.0 * (escudo - cerca_izq)), min(v, 8.0)
             if delante < 6.0:
                 v = 0.0
             w = max(-90.0, min(90.0, w))
@@ -221,7 +237,8 @@ class Mision:
             print("Salgo de la base: 30 cm marcha atrás y media vuelta.")
             await self.robot.avanzar(-30)
             await self.robot.girar(180)
-        self.loc.fijar(await self.robot.leer_pose(), Pose(0.0, 0.0, 0.0))
+        self.salida = salida_de(self.museo)
+        self.loc.fijar(await self.robot.leer_pose(), self.salida)
         vistas = []
         for sala in self.ronda:
             punto = self.museo["puntos_medidos"][sala]
@@ -234,15 +251,24 @@ class Mision:
             if self.robot.levantado:
                 return
         self.avisar(f"Salas vigiladas: {', '.join(vistas) or 'ninguna'}. Vuelvo a la base.")
-        if not await self.ir_a("la base", 0.0, 0.0):
+        bx, by = self.museo.get("base", [-36, 0])
+        espera = (bx + DISTANCIA_ESPERA_CM, by)
+        if not await self.ir_a("la zona de espera delante de la base", *espera):
             self.avisar("No puedo volver a la base: me quedo aquí.")
             return
         if ARGS.sin_acoplar:
             self.avisar("Estoy delante de la base.")
             return
-        pose, _ = await self.leer()
-        await self.robot.girar(normalizar_angulo(180.0 - pose.theta))
-        self.avisar("Acoplado a la base." if await self.robot.acoplar() else "NO me he podido acoplar.")
+        for intento in range(1, 4):
+            pose, _ = await self.leer()
+            await self.robot.girar(normalizar_angulo(math.degrees(math.atan2(by - pose.y, bx - pose.x)) - pose.theta))
+            acoplado = await self.robot.acoplar() or await self.robot.acoplado()
+            self.avisar(f"Intento {intento} de acoplarme: {'sí' if acoplado else 'no'}.")
+            if acoplado:
+                self.avisar("Acoplado a la base.")
+                return
+            await self.robot.avanzar(-30)
+        self.avisar("NO me he podido acoplar tras 3 intentos.")
 
 
 def normalizar_angulo_rad(a):
@@ -268,7 +294,8 @@ async def prueba(robot):
 
 
 if __name__ == "__main__":
-    modo_sin_portatil()
+    if not ARGS.con_portatil:
+        modo_sin_portatil()
     config.DECELERACION_MAX_CM_S2 = 200.0
     config.ACELERACION_MAX_CM_S2 = 40.0
     con_robot(prueba)
