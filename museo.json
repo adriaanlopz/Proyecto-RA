@@ -182,6 +182,17 @@
       "motivo": "Extremo de la pared central de Da Vinci: el robot lo ha tocado dos veces y los IR lo ven hasta y = 100. Los caminos planificados lo rodean con este margen."
     }
   ],
+  "paredes_extra": [
+    {
+      "pared": [
+        252,
+        92,
+        281,
+        54
+      ],
+      "nota": "01/12: pieza inclinada que sale del extremo de la pared central hacia dentro de Da Vinci (canto de una mesa tumbada o similar). No la midió P15; la ven los IR en 8 rondas del 27/11 y el 01/12 entre (255, 90) y (281, 53). El portátil la tocó al salir de Da Vinci. Solo la usa P17 (P16 no)."
+    }
+  ],
   "ronda_vigilancia": [
     "Sala de los dinosaurios",
     "Detrás de la columna",
