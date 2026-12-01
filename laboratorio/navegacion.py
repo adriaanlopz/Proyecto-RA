@@ -34,6 +34,7 @@ def paredes_con_base(museo):
                                   [bx + 12, by + 18, bx, by + 18]]
     for o in museo.get("obstaculos", []):
         paredes += circulo(o["x"], o["y"], o["radio"])
+    paredes += [list(e["pared"]) for e in museo.get("paredes_extra", [])]  # 01/12: lo que P15 no midió
     return paredes
 
 
@@ -59,9 +60,14 @@ def correccion_ir(paredes, pose, ir):
     Solo frente a paredes planas (tres rayos del plano a ±12° parecidos) y si la diferencia es menor de 15 cm.
     """
     dx = dy = 0.0
-    for indice, angulo, ganancia in ((0, -75, 0.7), (1, -50, 0.4), (3, 0, 0.4)):
+    # 01/12: también los de la izquierda. En el pasillo de arriba (pared a la izquierda yendo a Da Vinci) la posición
+    # se desviaba 12 cm sin corregirse y acabó tocando la pared. Solo con lecturas de 15 cm o menos (el ruido de los
+    # IR en Da Vinci va de 16 a 28) y admitiendo hasta 20 cm de error (la deriva que se vio).
+    for indice, angulo, ganancia, maximo, error_max in ((0, -75, 0.7, 20.0, 15.0), (1, -50, 0.4, 20.0, 15.0),
+                                                        (3, 0, 0.4, 20.0, 15.0), (6, 75, 0.7, 15.0, 20.0),
+                                                        (5, 50, 0.4, 15.0, 20.0)):
         medido = ir[indice]
-        if medido > 20.0:
+        if medido > maximo:
             continue
         sx = pose.x + 17 * math.cos(math.radians(pose.theta + angulo))
         sy = pose.y + 17 * math.sin(math.radians(pose.theta + angulo))
@@ -69,7 +75,7 @@ def correccion_ir(paredes, pose, ir):
         if max(abanico) - min(abanico) > 5.0:
             continue
         error = abanico[1] - medido
-        if abs(error) > 15.0:
+        if abs(error) > error_max:
             continue
         r = math.radians(pose.theta + angulo)
         dx += ganancia * error * math.cos(r)
@@ -154,6 +160,10 @@ class Planificador:
             inicio = self._celda_libre_cercana(*inicio)
         if self.dist[fin] < minimo:
             fin = self._celda_libre_cercana(*fin)
+            if fin is not None:
+                # El destino cae dentro del margen de algo (p. ej. la papelera): se para en el punto libre más
+                # cercano en vez de meterse hasta el destino pedido.
+                hasta = self.a_punto(*fin)
         if inicio is None or fin is None:
             return None
         abiertos = [(0.0, inicio)]
