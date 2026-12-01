@@ -136,6 +136,18 @@ class NotificadorTelegram(Notificador):
         await self._api("sendPhoto", {"chat_id": self.chat_id, "caption": texto, "parse_mode": "HTML"},
                         {"photo": archivo})
 
+    async def enviar_album(self, fotos):
+        """Varias fotos (bytes jpg, pie) en un solo mensaje (álbum de hasta 10). Una sola: foto normal."""
+        fotos = list(fotos)[:10]
+        if not fotos:
+            return
+        if len(fotos) == 1:
+            await self.enviar_imagen(*fotos[0])
+            return
+        media = [{"type": "photo", "media": f"attach://foto{i}", "caption": pie} for i, (_, pie) in enumerate(fotos)]
+        archivos = {f"foto{i}": (f"foto{i}.jpg", datos, "image/jpeg") for i, (datos, _) in enumerate(fotos)}
+        await self._api("sendMediaGroup", {"chat_id": self.chat_id, "media": json.dumps(media)}, archivos)
+
     async def enviar_seguimiento(self, imagen, texto):
         mensaje = await self._api("sendPhoto", {"chat_id": self.chat_id, "caption": texto, "parse_mode": "HTML"},
                                   {"photo": ("seguimiento.png", imagen, "image/png")})
