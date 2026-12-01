@@ -374,6 +374,42 @@ Falsos obstáculos en Da Vinci: ruido de los IR (16-28 cm sin nada cerca, por la
 
 ![Aviso de posible explosivo](imagenes/posible_explosivo_2026-11-27.jpg)
 
+## 01/12/2026 · Roces con la papelera (columna) con el portátil encima
+
+Las esquinas del portátil (23 cm del centro) pasaban a 4-6 cm de la papelera al rodearla y al girar en la zona de
+espera, y los IR casi no la ven: con el error del plano (unos 5 cm) acababa rozándola. Cambios en P17, **sin probar**:
+
+| Cambio | Hueco de la esquina con la papelera (en el plano) |
+|---|---|
+| Margen de 6 cm más alrededor de la papelera (`--margen-papelera`, solo con `--con-portatil`) | Rodeándola: de 4-6 cm a 7-9 cm. Más de 6 la empuja hacia la pared de arriba en el paso de detrás |
+| Si un destino cae dentro del margen, se para en el punto libre más cercano | Detrás y delante de la columna: se mueven 2 cm |
+| Zona de espera alejada de la papelera (gira ahí para encarar la base) | Al girar: de 5,6 a 12 cm. Ahora acopla desde 90 cm (antes 96) |
+| Reintentos de acople: retroceden solo lo que deja el plano | Antes retrocedía 30 cm a ciegas y desde la zona de espera se metía en la papelera |
+
+También se acercaba demasiado a otras cosas: el lazo de P17 lee los sensores cada 0,3 s (hasta 1 s cuando el
+Bluetooth va lento, datos del 27/11) y desde el 30/11 iba a 30 cm/s con el portátil. A esa velocidad recorre todo el
+alcance de los IR (30 cm) entre dos lecturas. Cambios, **sin probar**:
+
+| Cambio | En una simulación con una caja fuera del plano |
+|---|---|
+| Con el portátil, 15 cm/s por defecto (antes 30) | Antes: choca en 6 de 15 pasadas con el lazo lento |
+| Frena según lo que ven los IR de delante, no solo según el plano (mínimo 8 cm/s) | Ahora: 0 choques; se para a 5-10 cm |
+| Se para con una sola lectura si algo está a menos de 10 cm o el lazo va lento (más de 0,5 s) | |
+
+## 01/12/2026 · Rondas con el portátil encima en el portátil de a team member
+
+| Prueba o cambio | Resultado |
+|---|---|
+| Al salir de los dinosaurios giraba en el sitio a 90°/s, se pasaba unos 60° y arrancaba girando: el portátil tocó la pared de cajas | Con el portátil: giro en el sitio a 45°/s como mucho, más lento al acercarse al rumbo, no anda hasta estar a menos de 15°, aceleración 25 cm/s² (antes 45) |
+| Tocó la pared de arriba yendo a Da Vinci: la posición se había desviado 12 cm y solo se corregía con los IR de la derecha | Corrige también con los IR de la izquierda (lecturas de 15 cm o menos). Con los datos de esa ronda habría corregido 12-14 cm |
+| «No hay camino libre hasta Da Vinci»: apuntó la pared como obstáculo justo en el único paso | Lo que está a menos de 25 cm de una pared del plano no se apunta; si aun así no hay camino, olvida los obstáculos de la ronda |
+| Tocó la esquina de la pared central de Da Vinci al salir de la sala | En 8 rondas (27/11 y 01/12) los IR ven una pieza inclinada de (252, 92) a (281, 54) que no está en el plano: añadida en `paredes_extra` de `museo.json` (solo la usa P17). Antes el portátil pasaba a 3,8 cm de ella; ahora, a 10,8 cm |
+| Ronda 1 con `--memorizar` (12:15) | ✅ Acoplado en 273 s. Memoriza el cuadrado de Da Vinci en (356, 26) |
+| Ronda 2 (12:21) | ✅ Acoplado en 268 s, sin choques. Cuadrado de dinosaurios en (144, -131) y obra robada en Da Vinci. Dos avisos eran la misma caja: en el mensaje se juntan los de la misma sala a menos de 60 cm |
+| Cámara sin imagen a las 10:19 («can't grab frame») y Bluetooth caído | No se ha repetido. Sin causa confirmada (alimentación o USB). Si pasa otra vez, guardar la consola |
+| Mensajes de Telegram | Uno por ronda con bombas, obras robadas e intrusos con su ubicación, y las fotos en un álbum. 🟡 Sin probar |
+| Persecución por tramos y paradas a mirar en la vuelta | 🟡 Sin probar en el robot. En simulación: persona quieta alcanzada a 78 cm, persona en la vuelta detectada y perseguida, persona andando seguida 53 s, siempre a más de 25 cm de las paredes |
+
 ## Próximo día
 
 | # | Qué | Por qué |

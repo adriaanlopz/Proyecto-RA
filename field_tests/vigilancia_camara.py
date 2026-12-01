@@ -24,6 +24,9 @@ from vision.percepcion import PercepcionCamara
 
 CARPETA = config.DATOS / "vigilancia"
 REFERENCIA = CARPETA / "referencia.json"
+RONDAS = CARPETA / "rondas.json"  # número de la última ronda (la que memoriza es la 1)
+SUCESOS = {"intruso": "🚨 Intruso", "bomba": "💣 Posible bomba", "robo": "🖼️ Obra robada"}
+MISMO_AVISO_CM = 60.0  # en el mensaje, dos avisos iguales de la misma sala a menos de esto son el mismo objeto
 PASOS = 8
 DISTANCIA_MAXIMA_CM = 200.0
 MISMO_OBJETO_CM = 35.0
@@ -32,6 +35,15 @@ DISTANCIA_CERCANO_CM = 50.0  # objetos que asoman por abajo: más cerca de lo qu
 LUZ_MAXIMA_CERCANO = 55  # solo oscuros (L de Lab sobre 255): el suelo y los cartones son claros
 ESPERA_TRAS_GIRO_S = 1.2  # el portátil tiembla en el soporte después de girar
 MAX_ZONAS_MOVIMIENTO = 3  # más zonas a la vez = la cámara se ha movido, no es un intruso
+
+
+def corto(sala):
+    """«Sala de los dinosaurios» → «Dinosaurios», para los mensajes de Telegram («Sala principal» se queda igual)."""
+    for prefijo in ("Sala de los ", "Sala de las ", "Sala de la ", "Sala de "):
+        if sala.startswith(prefijo):
+            resto = sala[len(prefijo):]
+            return resto[:1].upper() + resto[1:]
+    return sala
 
 
 def tamano(objeto):
@@ -47,7 +59,6 @@ class VigilanciaCamara:
         self.al_alertar = al_alertar  # (tipo, x, y, texto, foto, ancho, alto) para el visor 3D
         self.al_momento = al_momento  # False: los avisos se mandan al final, con el robot ya acoplado
         self.telegram = telegram
-        self.alertas = []  # (texto, ruta de la foto) para Telegram
         self.salas = {s["nombre"]: s for s in salas}
         self.percepcion = PercepcionCamara()
         self.plan = plan
@@ -56,6 +67,15 @@ class VigilanciaCamara:
         existe = REFERENCIA.exists() and not memorizar
         self.referencia = json.loads(REFERENCIA.read_text(encoding="utf-8")) if existe else {}
         self.primera = not existe
+        anterior = 0
+        if not self.primera and RONDAS.exists():
+            try:
+                anterior = int(json.loads(RONDAS.read_text(encoding="utf-8")).get("ronda", 1))
+            except (ValueError, OSError):
+                anterior = 1
+        self.ronda = 1 if self.primera else max(2, anterior + 1)
+        self.inicio_ronda = time.strftime("%H:%M")
+        self.sucesos = []  # {"tipo": intruso/bomba/robo, "sala", "foto", "enviado"} para Telegram
         self.resumen = []
         self.intruso = None  # (x, y, sala) del primer intruso dentro del circuito en la última sala
         self.cortar_con_intruso = True
@@ -197,7 +217,8 @@ class VigilanciaCamara:
                         ruta = await self._foto(f"{que.upper()} · {sala}")
                         distancia = f"a {o.distancia:.0f} cm" if o.distancia else ""
                         self.avisar(f"⚠ {que} en la {sala} {distancia}: voy a por él. Foto: {ruta}")
-                        self.alertas.append((f"⚠ {que} en {sala} {distancia}", ruta))
+                        if intrusos == 1:
+                            self._suceso("intruso", self.sala_de(ix, iy), ruta, ix, iy)
                         if self.al_alertar:
                             self.al_alertar("intruso", ix, iy, f"{que} en {sala}", ruta, None, None)
                     continue
@@ -227,19 +248,99 @@ class VigilanciaCamara:
         if self.al_momento:
             await self._enviar_alertas()
 
+    def _suceso(self, tipo, sala, foto, x=None, y=None):
+        self.sucesos.append({"tipo": tipo, "sala": sala, "foto": str(foto) if foto else None, "enviado": False,
+                             "x": None if x is None else round(x), "y": None if y is None else round(y)})
+
+    def foto_intruso(self, foto):
+        """La foto de la persecución sustituye a la del último intruso (es la misma persona, más cerca)."""
+        for s in reversed(self.sucesos):
+            if s["tipo"] == "intruso":
+                if foto:
+                    s["foto"] = str(foto)
+                return
+        self._suceso("intruso", "Sala principal", foto)
+
+    @staticmethod
+    def _donde(s):
+        """«Dinosaurios (144, -131)»."""
+        return corto(s["sala"]) + (f" ({s['x']}, {s['y']})" if s.get("x") is not None else "")
+
+    def _unicos(self, tipo):
+        """Los avisos de un tipo, juntando los de la misma sala a menos de MISMO_AVISO_CM (mismo objeto visto dos
+        veces). Solo afecta al mensaje."""
+        unicos = []
+        for s in self.sucesos:
+            if s["tipo"] != tipo:
+                continue
+            if any(u["sala"] == s["sala"] and (s.get("x") is None or u.get("x") is None or
+                                               math.dist((s["x"], s["y"]), (u["x"], u["y"])) < MISMO_AVISO_CM)
+                   for u in unicos):
+                continue
+            unicos.append(s)
+        return unicos
+
+    def _fotos_pendientes(self):
+        """Una foto por objeto, con pie corto («💣 Dinosaurios (144, -131)»)."""
+        fotos = []
+        pendientes = [s for s in self.sucesos if not s["enviado"]]
+        for s in pendientes:
+            s["enviado"] = True
+        for tipo in SUCESOS:
+            for s in self._unicos(tipo):
+                if s in pendientes and s["foto"] and Path(s["foto"]).exists():
+                    fotos.append((Path(s["foto"]).read_bytes(), f"{SUCESOS[tipo]} · {self._donde(s)}"))
+        return fotos
+
     async def _enviar_alertas(self):
-        """Manda por Telegram los avisos de la sala (con foto si la hay). Si falla la red, sigue la ronda."""
-        alertas, self.alertas = self.alertas, []
+        """Con --telegram-al-momento, al acabar cada sala: solo las fotos nuevas, con pie corto."""
         if not self.telegram:
             return
-        for texto, ruta in alertas:
-            try:
-                if ruta and Path(str(ruta)).exists():
-                    await self.telegram.enviar_imagen(Path(str(ruta)).read_bytes(), "🤖 Robot vigilante\n" + texto)
-                else:
-                    await self.telegram.enviar_texto("🤖 Robot vigilante\n" + texto)
-            except Exception as error:  # noqa: BLE001
-                print(f"[Telegram] No se ha podido enviar el aviso: {error!r}")
+        try:
+            await self.telegram.enviar_album(self._fotos_pendientes())
+        except Exception as error:  # noqa: BLE001
+            print(f"[Telegram] No se ha podido enviar el aviso: {error!r}")
+
+    def texto_ronda(self, eventos):
+        """Mensaje de la ronda, por ejemplo:
+        🤖 Ronda 2 · 12:21
+        💣 Posibles bombas: 2 · Dinosaurios (144, -131); Sala principal (47, 37)
+        🖼️ Obras robadas: 1 · Da Vinci (356, 26)
+        🚨 Intrusos: 0
+        ✅ En la base"""
+        def linea(nombre, lista):
+            return f"{nombre}: {len(lista)}" + (" · " + "; ".join(self._donde(s) for s in lista) if lista else "")
+
+        if self.primera:
+            obras = [{"sala": u.get("sala", sala), "x": u["x"], "y": u["y"]}
+                     for sala, lista in self.referencia.items() for u in lista]
+            lineas = [f"🤖 Ronda {self.ronda} · {self.inicio_ronda} · referencia",
+                      linea("🖼️ Obras memorizadas", obras)]
+        else:
+            lineas = [f"🤖 Ronda {self.ronda} · {self.inicio_ronda}",
+                      linea("💣 Posibles bombas", self._unicos("bomba")),
+                      linea("🖼️ Obras robadas", self._unicos("robo"))]
+        lineas.append(linea("🚨 Intrusos", self._unicos("intruso")))
+        if any("Acoplado a la base" in e for e in eventos):
+            lineas.append("✅ En la base")
+        elif any("NO me he podido acoplar" in e for e in eventos):
+            lineas.append("⚠️ No se ha acoplado")
+        else:
+            lineas.append("⚠️ Ronda sin terminar")
+        return "\n".join(lineas)
+
+    async def resumen_final(self, eventos):
+        """Al acabar la ronda, con el robot ya acoplado: un mensaje corto y las fotos en un solo álbum.
+
+        Se manda cuando el robot ya no usa el Bluetooth: la wifi y el Bluetooth del portátil comparten antena y el
+        27/11 se cortó el Bluetooth justo después de mandar una foto a mitad de ronda."""
+        if not self.telegram:
+            return
+        try:
+            await self.telegram.enviar_texto(self.texto_ronda(eventos))
+            await self.telegram.enviar_album(self._fotos_pendientes())
+        except Exception as error:  # noqa: BLE001
+            print(f"[Telegram] No se ha podido enviar el resumen: {error!r}")
 
     def _es_nuevo(self, sala, x, y):
         return all(math.dist((x, y), (r["x"], r["y"])) > MISMO_OBJETO_CM for r in self._referencia(sala))
@@ -262,7 +363,7 @@ class VigilanciaCamara:
             if self.al_alertar:
                 self.al_alertar("nuevo", n["x"], n["y"], f"Posible explosivo en la {donde}: objeto que no estaba, "
                                 f"{tamano(n)}", n.get("foto"), n["ancho"], n["alto"])
-            self.alertas.append((texto, n.get("foto")))
+            self._suceso("bomba", donde, n.get("foto"), n["x"], n["y"])
             self.avisar(texto.replace("\n", " ") + f" (visto desde {sala}). Foto: {n.get('foto')}")
         for f in faltan:
             donde = f.get("sala", sala)
@@ -273,36 +374,19 @@ class VigilanciaCamara:
             if self.al_alertar:
                 self.al_alertar("desaparecido", f["x"], f["y"], f"Obra robada en la {donde}: estaba en la primera "
                                 f"ronda y ya no está", f.get("foto"), None, None)
-            self.alertas.append((texto, f.get("foto")))
+            self._suceso("robo", donde, f.get("foto"), f["x"], f["y"])
             self.avisar(texto.replace("\n", " ") + f" (visto desde {sala}).")
         if not nuevos and not faltan:
             self.avisar(f"{sala}: todo en orden: las obras siguen en su sitio y no hay nada sospechoso.")
-
-    async def resumen_final(self, eventos):
-        """Al acabar la ronda: los avisos que queden (con foto) y un resumen, haya o no avisos.
-
-        Se manda cuando el robot ya no usa el Bluetooth: la wifi y el Bluetooth del portátil comparten antena y el
-        27/11 se cortó el Bluetooth justo después de mandar una foto a mitad de ronda."""
-        if not self.telegram:
-            return
-        await self._enviar_alertas()
-        avisos = [e for e in eventos if e.startswith(("🔴", "🟠", "⚠"))]
-        salas = ", ".join(f"{sala} ({n} objeto{'' if n == 1 else 's'})" for sala, n, _ in self.resumen) or "ninguna"
-        final = next((e for e in reversed(eventos) if "coplad" in e or "base" in e), "")
-        lineas = ["🤖 Robot vigilante · ronda terminada", f"Salas vigiladas: {salas}",
-                  f"{len(avisos)} aviso{'' if len(avisos) == 1 else 's'}"
-                  + (": " + " | ".join(avisos) if avisos else " · todo en orden, nada sospechoso")]
-        if final:
-            lineas.append(final)
-        texto = "\n".join(lineas)
-        try:
-            await self.telegram.enviar_texto(texto)
-        except Exception as error:  # noqa: BLE001
-            print(f"[Telegram] No se ha podido enviar el resumen: {error!r}")
 
     def terminar(self):
         if self.primera and self.referencia:
             CARPETA.mkdir(parents=True, exist_ok=True)
             REFERENCIA.write_text(json.dumps(self.referencia, ensure_ascii=False, indent=2), encoding="utf-8")
             self.avisar(f"Referencia de la primera ronda guardada en {REFERENCIA}.")
+        try:
+            CARPETA.mkdir(parents=True, exist_ok=True)
+            RONDAS.write_text(json.dumps({"ronda": self.ronda}), encoding="utf-8")
+        except OSError:
+            pass
         self.percepcion.cerrar()
