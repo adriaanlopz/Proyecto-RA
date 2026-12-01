@@ -74,7 +74,13 @@ class ModeloSuelo:
         if self._tablas is None:
             ab = cv2.GaussianBlur(self.hist_ab, (3, 3), 0)
             luz = np.convolve(self.hist_l, [1, 2, 3, 2, 1], mode="same")
-            self._tablas = (ab >= self.tolerancia * ab.max(), luz >= self.tolerancia * luz.max())
+            tabla_luz = luz >= self.tolerancia * luz.max()
+            # Si el suelo no es oscuro, lo casi negro nunca es suelo (30/11: el cuadrado negro de Da Vinci salía
+            # a manchas porque el suavizado de la tabla de luz llegaba hasta los tonos oscuros)
+            oscuros = self.luz_minima >> 4
+            if self.hist_l[:oscuros].sum() < 0.01 * max(1.0, self.hist_l.sum()):
+                tabla_luz[:oscuros] = False
+            self._tablas = (ab >= self.tolerancia * ab.max(), tabla_luz)
         tabla_ab, tabla_luz = self._tablas
         lab = self._lab(imagen)
         return tabla_ab[lab[..., 1] >> 3, lab[..., 2] >> 3] & tabla_luz[lab[..., 0] >> 4]

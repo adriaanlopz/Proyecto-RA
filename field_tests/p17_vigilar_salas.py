@@ -22,13 +22,18 @@ from field_tests.comun import con_robot, modo_sin_portatil
 from field_tests.navegacion import Planificador, correccion_ir, paredes_con_base, rayo, salida_de
 from field_tests.ruta_ensenada import Vista
 from mapa.localizador import Localizador
-from nucleo.geometria import normalizar_angulo
+from nucleo.geometria import normalizar_angulo, punto_visto_en_mapa
 from nucleo.tipos import Pose
 
-FRENADA_CM_S2 = 50.0
+FRENADA_CM_S2 = 70.0
 UMBRAL_OBSTACULO_CM = 12.0  # los IR dan 16-28 cm de ruido en zonas con luz (Da Vinci, 27/11)
 ESCUDO_CM = 8.0
-VELOCIDAD_PASO_ESTRECHO = 5.0  # entrada de los dinosaurios y paso de Da Vinci: justos con el portátil
+VELOCIDAD_PERSECUCION = 30.0  # la máxima del robot
+VELOCIDAD_GIRO_PERSECUCION = 120.0
+DISTANCIA_ALCANCE_CM = 80.0  # para al tener al intruso a esta distancia de la cámara
+TIEMPO_PERSECUCION_S = 45.0
+VELOCIDAD_CERCA_PARED = 18.0  # a menos de 15 cm de una pared (salidas de las salas)
+VELOCIDAD_PASO_ESTRECHO = 8.0  # entrada de los dinosaurios y paso de Da Vinci: justos con el portátil
 DISTANCIA_ESPERA_CM = 96.0  # delante de la base; la orden de acoplar falla si empieza cerca (notas de P12)
 CARPETA = config.DATOS / "recorridos"
 RONDA_POR_DEFECTO = ["Sala de los dinosaurios", "Sala de Da Vinci"]
@@ -36,7 +41,7 @@ RONDA_POR_DEFECTO = ["Sala de los dinosaurios", "Sala de Da Vinci"]
 
 def argumentos():
     p = argparse.ArgumentParser()
-    p.add_argument("--velocidad", type=float, default=None, help="cm/s en las rectas (15; 10 con el portátil)")
+    p.add_argument("--velocidad", type=float, default=None, help="cm/s en las rectas (30, la máxima)")
     p.add_argument("--con-portatil", action="store_true", help="con el portátil encima: más sitio, más despacio")
     p.add_argument("--sobresale", type=float, default=6.0,
                    help="cm que sobresalen las esquinas del portátil (MSI Katana 15 en el soporte: 5-6 cm)")
@@ -46,7 +51,13 @@ def argumentos():
     p.add_argument("--sin-acoplar", action="store_true", help="al volver se queda delante de la base")
     p.add_argument("--camara", action="store_true", help="vigila con la cámara en cada sala (portátil encima)")
     p.add_argument("--memorizar", action="store_true", help="con --camara: esta ronda es la primera (referencia)")
-    p.add_argument("--telegram", action="store_true", help="con --camara: manda los avisos por el bot de Telegram")
+    p.add_argument("--sin-perseguir", action="store_true",
+                   help="con --camara: no persigue a los intrusos (por defecto sí, a toda velocidad)")
+    p.add_argument("--telegram", action="store_true",
+                   help="con --camara: manda los avisos por Telegram al acabar la ronda (ya acoplado)")
+    p.add_argument("--telegram-al-momento", action="store_true",
+                   help="los avisos de Telegram, en cuanto se ven (puede cortar el Bluetooth)")
+    p.add_argument("--sin-visor3d", action="store_true", help="no abre el visor 3D (gemelo) en el puerto 8000")
     p.add_argument("--sin-ventana", action="store_true")
     return p.parse_args()
 
@@ -56,7 +67,7 @@ EXTRA_CM = ARGS.sobresale if ARGS.con_portatil else 0.0
 if ARGS.holgura is None:
     ARGS.holgura = 2.0 if ARGS.con_portatil else 6.0
 if ARGS.velocidad is None:
-    ARGS.velocidad = 12.0 if ARGS.con_portatil else 15.0
+    ARGS.velocidad = 30.0  # la máxima del robot; frena sola cerca de paredes y en pasos justos (30/11)
 
 
 class Mision:
@@ -69,6 +80,11 @@ class Mision:
                                  museo.get("margenes_extra", []), radio=config.RADIO_ROBOT_CM + EXTRA_CM)
         self.ronda = museo.get("ronda_vigilancia", RONDA_POR_DEFECTO)
         self.loc = Localizador()
+        self.g3d = None
+        self.estado = "Saliendo de la base"
+        if not ARGS.sin_visor3d:
+            from field_tests.gemelo_directo import GemeloDirecto
+            self.g3d = GemeloDirecto(museo)
         self.vista = Vista(museo, "Vigilancia de las salas · en directo", ["Va a cada sala por el plano"],
                            ventana=not ARGS.sin_ventana)
         self.camino, self.muestras, self.eventos = [], [], []
@@ -81,6 +97,8 @@ class Mision:
 
     def avisar(self, texto):
         print(texto)
+        if self.g3d:
+            self.g3d.evento(texto)
         self.vista.mensaje = texto
         self.eventos.append([round(self.robot.ahora() - self.inicio, 1), texto])
 
@@ -93,6 +111,13 @@ class Mision:
             "obstaculos": [list(o) for o in self.plan.obstaculos]}, ensure_ascii=False), encoding="utf-8")
 
     def dibujar(self, pose, forzar=False):
+        # Con el visor 3D, el mapa 2D (matplotlib, puerto 8001) solo cada 5 s: gasta mucha batería (30/11)
+        if self.g3d and not forzar:
+            ahora = self.robot.ahora()
+            if ahora - getattr(self, "ultimo_2d", -1e9) < 5.0:
+                self.vista.tecla()
+                return None
+            self.ultimo_2d = ahora
         capas = dict(camino=self.camino[::3], ruta=self.ruta[::4],
                      puntos=[(x + r * math.cos(a / 8 * math.pi), y + r * math.sin(a / 8 * math.pi))
                              for x, y, r in self.plan.obstaculos for a in range(16)],
@@ -173,11 +198,14 @@ class Mision:
                 quieto = (ahora, (pose.x, pose.y))
             giro = max(abs(math.degrees(normalizar_angulo_rad(rumbo[min(i + k, n - 1)] - rumbo[i])))
                        for k in range(1, 15))
-            v_max = min(ARGS.velocidad if giro < 25.0 else 10.0,
+            v_max = min(ARGS.velocidad if giro < 25.0 else 15.0,
                         max(4.0, math.sqrt(2 * FRENADA_CM_S2 * max(0.0, falta - 3.0))))
             f, c = self.plan.a_celda(pose.x, pose.y)
-            if self.plan.dist[f, c] < config.RADIO_ROBOT_CM + EXTRA_CM + 8.0:
+            libre = self.plan.dist[f, c] - config.RADIO_ROBOT_CM - EXTRA_CM
+            if libre < 8.0:
                 v_max = min(v_max, VELOCIDAD_PASO_ESTRECHO)
+            elif libre < 15.0:
+                v_max = min(v_max, VELOCIDAD_CERCA_PARED)
             mirar = max(15.0, v_max)
             j, recorrido = i, 0.0
             while recorrido < mirar and j < n - 1:
@@ -186,7 +214,7 @@ class Mision:
             alfa = normalizar_angulo(math.degrees(math.atan2(ruta[j][1] - futuro.y, ruta[j][0] - futuro.x)) -
                                      futuro.theta)
             if abs(alfa) > 50.0:
-                v, w = 0.0, math.copysign(80.0, alfa)
+                v, w = 0.0, math.copysign(110.0, alfa)
             else:
                 v, w = v_max, math.degrees(2 * v_max * math.sin(math.radians(alfa)) / mirar)
             cerca_der = min(ir[0], ir[1], ir[2])
@@ -203,6 +231,8 @@ class Mision:
             w = max(-90.0, min(90.0, w))
             self.v_ant, self.w_ant = v, w
             await self.robot.velocidades(v, w)
+            if self.g3d:
+                self.g3d.robot(pose, self.estado)
             self.camino.append((pose.x, pose.y))
             self.muestras.append([round(ahora - self.inicio, 2), round(pose.x, 1), round(pose.y, 1),
                                   round(pose.theta, 1), round(v, 1), round(w, 1)] + [round(min(x, 999.0), 1) for x in ir])
@@ -214,6 +244,7 @@ class Mision:
         return "levantado"
 
     async def ir_a(self, nombre, x, y):
+        self.estado = f"Hacia {nombre}"
         for intento in range(6):
             pose, _ = await self.leer()
             ruta = self.plan.camino((pose.x, pose.y), (x, y))
@@ -244,18 +275,97 @@ class Mision:
             await self.robot.avanzar(-10)
 
     async def vigilar(self, nombre):
+        self.estado = f"Vigilando {nombre}"
         await self.hueco_para_girar()
         if self.camara:
             self.avisar(f"En {nombre}: vigilo con la cámara (8 vistas de 45°).")
             await self.camara.mirar_sala(self.robot, lambda: self.leer_pose_mapa(), nombre)
+            if not ARGS.sin_perseguir and self.camara.intruso:
+                await self.perseguir(*self.camara.intruso)
             return
         self.avisar(f"En {nombre}: vigilo (giro completo y {ARGS.pausa:.0f} s).")
         for _ in range(2):
             await self.robot.girar(180)
         await self.robot.esperar(ARGS.pausa)
 
+    async def perseguir(self, x, y, sala):
+        """Persecución de verdad: sigue al intruso con la cámara a toda velocidad hasta tenerlo a ~80 cm.
+
+        No usa los IR (verían al propio intruso y frenarían). No se choca con las paredes gracias al plano: va recto
+        si la línea está libre y, si no, por el camino del plano; cerca de una pared frena. El parachoques sigue
+        activo. Termina al alcanzarlo, si lo pierde de vista 4 s o a los 45 s, y sigue la ronda desde donde esté.
+        """
+        self.estado = "Persiguiendo a un intruso"
+        self.avisar(f"⚠ PERSECUCIÓN: intruso en ({x:.0f}, {y:.0f}) en {sala}. Voy a por él a toda velocidad.")
+        if self.g3d:
+            self.g3d.intruso(x, y)
+        objetivo, inicio = (x, y), self.robot.ahora()
+        visto, ruta, cuando_ruta, alcanzado = inicio, None, -1e9, False
+        buscando = None
+        self.robot.limpiar_eventos()
+        while self.robot.ahora() - inicio < TIEMPO_PERSECUCION_S and not self.robot.levantado:
+            ahora = self.robot.ahora()
+            pose = self.loc.a_mapa(await self.robot.leer_pose())
+            if self.g3d:
+                self.g3d.robot(pose, self.estado)
+            observacion = await self.camara.percepcion.observar(quieto=False)
+            personas = [o for o in observacion.objetos if o.clase == "persona" and o.distancia]
+            if personas:
+                persona = min(personas, key=lambda o: o.distancia)
+                px, py = punto_visto_en_mapa(pose, persona.distancia, persona.rumbo, config.CAMARA_A_CENTRO_CM)
+                if self.camara._dentro(px, py):
+                    objetivo, visto, buscando = (px, py), ahora, None
+                    if self.g3d:
+                        self.g3d.intruso(px, py)
+                if persona.distancia < DISTANCIA_ALCANCE_CM:
+                    alcanzado = True
+                    break
+            elif ahora - visto > 4.0 and math.dist((pose.x, pose.y), objetivo) < 40.0:
+                if not buscando:
+                    buscando = ahora
+                elif ahora - buscando > 4.0:
+                    self.avisar("He perdido de vista al intruso.")
+                    break
+            if self.robot.choque:
+                await self.robot.parar()
+                await self.robot.avanzar(-10)
+                self.robot.limpiar_eventos()
+                continue
+            if math.dist((pose.x, pose.y), objetivo) < 25.0:
+                v, w = 0.0, VELOCIDAD_GIRO_PERSECUCION
+            else:
+                destino = objetivo
+                if not self.plan._a_la_vista((pose.x, pose.y), objetivo):
+                    if ruta is None or ahora - cuando_ruta > 1.0:
+                        ruta, cuando_ruta = self.plan.camino((pose.x, pose.y), objetivo), ahora
+                    if ruta:
+                        cerca = min(range(len(ruta)), key=lambda k: math.dist(ruta[k], (pose.x, pose.y)))
+                        destino = ruta[min(len(ruta) - 1, cerca + 15)]
+                alfa = normalizar_angulo(math.degrees(math.atan2(destino[1] - pose.y, destino[0] - pose.x)) - pose.theta)
+                if abs(alfa) > 35.0:
+                    v, w = 0.0, math.copysign(VELOCIDAD_GIRO_PERSECUCION, alfa)
+                else:
+                    v, w = VELOCIDAD_PERSECUCION, max(-90.0, min(90.0, 3.0 * alfa))
+                    f, c = self.plan.a_celda(pose.x + 20 * math.cos(math.radians(pose.theta)),
+                                             pose.y + 20 * math.sin(math.radians(pose.theta)))
+                    if self.plan.dist[f, c] < self.plan.radio + 2.0:
+                        v = 10.0
+            await self.robot.velocidades(v, w)
+            await self.robot.esperar(0.02)
+        await self.robot.parar()
+        pose = self.loc.a_mapa(await self.robot.leer_pose())
+        foto = await self.camara._foto(f"INTRUSO · {sala} · {'alcanzado' if alcanzado else 'perseguido'}")
+        texto = (f"⚠ Intruso {'alcanzado' if alcanzado else 'perseguido'} en {self.camara.sala_de(*objetivo)}: "
+                 f"el robot ha llegado a ({pose.x:.0f}, {pose.y:.0f}).")
+        self.camara.alertas.append((texto, foto))
+        self.avisar(f"{texto} Foto: {foto}")
+        self.avisar("Persecución terminada: sigo la ronda.")
+        self.v_ant = self.w_ant = 0.0
+
     async def leer_pose_mapa(self):
         pose, _ = await self.leer()
+        if self.g3d:
+            self.g3d.robot(pose, self.estado, forzar=True)
         return pose
 
     async def ejecutar(self):
@@ -279,8 +389,13 @@ class Mision:
                     telegram = NotificadorTelegram(os.getenv("TELEGRAM_TOKEN"), os.getenv("TELEGRAM_CHAT_ID"))
                 else:
                     print("Sin TELEGRAM_TOKEN o TELEGRAM_CHAT_ID en .env: los avisos solo salen aquí.")
+            al_alertar = (lambda tipo, x, y, texto, foto, ancho, alto:
+                          self.g3d.alerta(tipo, x, y, texto, foto, ancho, alto, texto)) if self.g3d else None
             self.camara = VigilanciaCamara(self.plan, fijos, self.avisar, memorizar=ARGS.memorizar,
-                                           salas=self.museo.get("salas", []), telegram=telegram)
+                                           al_alertar=al_alertar,
+                                           salas=self.museo.get("salas", []), telegram=telegram,
+                                           al_momento=ARGS.telegram_al_momento)
+            self.camara.cortar_con_intruso = not ARGS.sin_perseguir
             self.avisar("Cámara: aprendo el color del suelo." + (" Primera ronda: memorizo lo que hay."
                         if self.camara.primera else " Comparo con la primera ronda."))
             await self.camara.preparar()
@@ -323,7 +438,11 @@ def normalizar_angulo_rad(a):
 async def prueba(robot):
     museo = json.loads(config.FICHERO_MUSEO.read_text(encoding="utf-8"))
     mision = Mision(robot, museo)
-    print(f"Batería: {await robot.bateria()} % · en directo: {mision.vista.url}")
+    bateria = await robot.bateria()
+    print(f"Batería: {bateria} % · en directo: {mision.vista.url}")
+    if mision.g3d:
+        mision.g3d.robot(salida_de(museo), bateria=bateria)
+        print(f"Visor 3D para el equipo: {mision.g3d.url}")
     try:
         await mision.ejecutar()
     finally:
@@ -338,12 +457,14 @@ async def prueba(robot):
         if mision.camara:
             await mision.camara.resumen_final([e[1] for e in mision.eventos])
             mision.camara.terminar()
+        if mision.g3d:
+            mision.g3d.robot(pose, "Ronda terminada", forzar=True)
         mision.vista.cerrar()
 
 
 if __name__ == "__main__":
     if not ARGS.con_portatil:
         modo_sin_portatil()
-    config.DECELERACION_MAX_CM_S2 = 200.0
-    config.ACELERACION_MAX_CM_S2 = 40.0
+    config.DECELERACION_MAX_CM_S2 = 120.0 if ARGS.con_portatil else 200.0  # con el portátil, frenadas más suaves
+    config.ACELERACION_MAX_CM_S2 = 45.0 if ARGS.con_portatil else 50.0
     con_robot(prueba)

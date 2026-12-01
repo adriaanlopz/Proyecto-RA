@@ -154,6 +154,7 @@ class PercepcionCamara:
         marcas = [MarcaVista(m.id, m.distancia, m.rumbo, m.giro, tuple(m.giros))
                   for m in vision.detectar_marcas(imagen, matriz, distorsion, config.LADO_MARCA_CM)]
         detecciones = self.detector.detectar(imagen)
+        self.detecciones = detecciones
         if self.suelo.modelo.fotos < config.FOTOS_APRENDER_SUELO:
             if aprender_suelo(self.suelo, imagen, detecciones) and \
                     self.suelo.modelo.fotos == config.FOTOS_APRENDER_SUELO:
@@ -168,6 +169,12 @@ class PercepcionCamara:
     def aprender_suelo_de_nuevo(self):
         """Olvida el color del suelo: lo vuelve a aprender con las próximas imágenes."""
         self.suelo.modelo.olvidar()
+
+    def aprender_suelo_aqui(self):
+        """Añade al color del suelo la franja de abajo de la última imagen, si no hay una persona en ella. Cada
+        vista de una sala tiene su luz (30/11: en la esquina de Da Vinci el suelo se ve naranja)."""
+        if self.ultima is not None:
+            aprender_suelo(self.suelo, self.ultima, getattr(self, "detecciones", []))
 
     async def observar(self, quieto=True):
         imagen, self.numero = await asyncio.to_thread(self.camara.esperar_imagen, 5.0, self.numero)
