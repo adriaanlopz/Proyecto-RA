@@ -25,6 +25,9 @@ class Obra:
     sala: Optional[str] = None
     ancho: Optional[float] = None
     alto: Optional[float] = None
+    giro: float = 0.0
+    decoracion: bool = False
+    """Decoración del visor (cuadros, dinosaurio...): se dibuja, pero el robot no la vigila ni la ve."""
 
 
 @dataclass
