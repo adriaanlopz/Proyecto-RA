@@ -54,7 +54,7 @@ class Interpretacion(unittest.TestCase):
         self.assertEqual(interpretar_comando("/start"), "ayuda")
         self.assertIsNone(interpretar_comando("hola"))
 
-    def test_solo_el_chat_del_equipo(self):
+    def test_solo_el_chat_configurado(self):
         actualizacion = {"update_id": 5, "message": {"chat": {"id": -100}, "text": "/base",
                                                      "from": {"id": 7, "first_name": "Luis", "username": "Luis"}}}
         self.assertIsNone(interpretar_mensaje(actualizacion, "-200"))
