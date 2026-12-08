@@ -1,4 +1,4 @@
-"""Pruebas para el pruebas: cada una comprueba una pieza del sistema con el robot o la cámara reales.
+"""Field tests: each script checks one part of the system with the real robot or camera.
 
-Se ejecutan desde la carpeta raíz del repositorio con: python -m field_tests.p01_conexion
+Run them from the repository root, for example: python -m field_tests.p01_conexion
 """
