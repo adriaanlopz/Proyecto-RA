@@ -62,7 +62,7 @@ class Lienzo:
 
 
 def marco_vigilancia(lienzo, titulo="VIGILANTE", instante=None):
-    """Barra superior con «● REC», el título y la hora, y una barra inferior con la firma del equipo."""
+    """Barra superior con «● REC», el título y la hora, y una barra inferior con la firma del proyecto."""
     imagen = lienzo.imagen
     alto, ancho = imagen.shape[:2]
     capa = imagen.copy()

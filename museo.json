@@ -1,5 +1,5 @@
 {
-  "nombre": "Museo de demostración (circuito del pruebas con mesas)",
+  "nombre": "Museo de demostración (circuito con mesas)",
   "nota": "Circuito con mesas y cajas (24/11/2026). Plano medido por choques con P15 (dos vueltas juntas, 315 choques), enderezado. Origen: el robot tras salir de la base (30 cm marcha atrás y media vuelta), mirando a la sala (+x); +y hacia la pared de arriba. En cm.",
   "salas": [
     {
@@ -203,6 +203,6 @@
     "x": 17,
     "y": 68,
     "theta": 0,
-    "estado": "27/11: base movida y pegada por dentro a la pared izquierda, a unos 90 cm de la pared del aula (fotos de el operador, error posible de unos 15 cm). Salida = robot acoplado (-13, 68) + 30 cm marcha atrás y media vuelta. Antes la base estaba en y = 0 y la salida en (0, 0)."
+    "estado": "27/11: base movida y pegada por dentro a la pared izquierda, a unos 90 cm de la pared del aula (fotos de prueba, error posible de unos 15 cm). Salida = robot acoplado (-13, 68) + 30 cm marcha atrás y media vuelta. Antes la base estaba en y = 0 y la salida en (0, 0)."
   }
 }

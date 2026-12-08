@@ -41,7 +41,7 @@ SALAS = [
 
 def museo_nuevo(anterior):
     m = dict(anterior)
-    m["nombre"] = "Museo de demostración (circuito del pruebas con mesas)"
+    m["nombre"] = "Museo de demostración (circuito con mesas)"
     m["nota"] = ("Circuito con mesas y cajas (24/11/2026). Plano medido por choques con P15 (dos vueltas juntas, "
                  "315 choques), enderezado. Origen: el robot tras salir de la base (30 cm marcha atrás y media "
                  "vuelta), mirando a la sala (+x); +y hacia la pared de arriba. En cm.")

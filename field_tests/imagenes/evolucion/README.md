@@ -11,7 +11,7 @@ nueva del plano en naranja discontinuo, ● posible explosivo, □ obra robada, 
 | 3 | `03_2026-11-24_ronda_por_el_borde.png` | 24/11: ronda por el borde a 5 cm de las paredes (P16), sin el portátil |
 | 4 | `04_2026-11-27_ronda_base_nueva.png` | 27/11: la misma ronda desde la base nueva |
 | 5 | `05_2026-11-27_vigilancia_con_portatil.png` | 27/11: primera vigilancia de las salas con el portátil encima (P17) |
-| 6 | `06_2026-12-01_1059.png` | 01/12 10:59: primera ronda con cámara en el portátil de a team member. Gira a 90°/s y roza la pared de cajas; la persecución antigua sale hacia el lado contrario |
+| 6 | `06_2026-12-01_1059.png` | 01/12 10:59: primera ronda con cámara en el portátil de pruebas. Gira a 90°/s y roza la pared de cajas; la persecución antigua sale hacia el lado contrario |
 | 7 | `07_2026-12-01_1112.png` | 11:12: con giros suaves. Se desvía 12 cm, toca la pared de arriba y la apunta como obstáculo (×): sin camino a Da Vinci |
 | 8 | `08_2026-12-01_1121.png` | 11:21: corrige la posición también con los IR de la izquierda. Ronda completa |
 | 9 | `09_2026-12-01_1130.png` | 11:30: ronda 2, detecta los dos cuadrados. Roza la punta de la pared central de Da Vinci al salir |

@@ -3,7 +3,7 @@
   - Avisos: cada alerta llega con la foto, la ubicación y dos botones, «Atendida» y «Es normal».
   - Mando: comandos (/estado, /foto, /plano, /alertas, /informe, /ronda, /base, /parar, /seguir, /ayuda) y una
     botonera fija con los mismos botones.
-  - Seguridad: solo atiende al chat configurado (el grupo del equipo); las órdenes que mueven el robot se pueden
+  - Seguridad: solo atiende al chat configurado (el chat configurado); las órdenes que mueven el robot se pueden
     limitar a algunas personas con TELEGRAM_AUTORIZADOS.
 
 Todo se lee con getUpdates (consulta saliente, no hace falta abrir puertos). El token va en .env y nunca se sube.

@@ -12,3 +12,6 @@ datos/
 Thumbs.db
 desktop.ini
 vision/fotos_calibracion/
+
+# Notas de trabajo locales
+CLAUDE.md

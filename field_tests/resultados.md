@@ -1,6 +1,6 @@
 # Resultados del pruebas
 
-Medidas reales con el robot (C3_UIEC_Grupo5) y el portátil encima. Sirven para el apartado de resultados del informe.
+Medidas reales con el robot y el portátil encima.
 
 ## 23/11/2026 · Sesión 1
 
@@ -168,7 +168,7 @@ y la cámara mira hacia donde avanza el robot. Sin probar todavía con el robot.
 ## 24/11/2026 · Sesión 4 · El circuito real (robot solo, sin el portátil encima)
 
 Circuito montado con paredes de cartón y cajas grandes en los extremos de las paredes. Planta en L según el dibujo de
-el operador (`museo.json`, imagen en `imagenes/plano_circuito_actual.png`). Pruebas con el robot solo, controlado por
+El operador (`museo.json`, imagen en `imagenes/plano_circuito_actual.png`). Pruebas con el robot solo, controlado por
 Bluetooth desde el portátil en la mesa, en modo `--sin-portatil` (más rápido y con menos margen).
 
 ### P10 · Ruta por puntos (odometría y piloto) · NO FUNCIONA en el circuito real
@@ -186,13 +186,13 @@ sustituye por la ruta guiada (P12).
 - Primero seguía la pared por la izquierda: con sol, los IR daban lecturas falsas cerca de su alcance máximo (unos
   28 cm) y el robot se quedaba girando en el sitio. Arreglo: solo se usan lecturas de 25 cm o menos.
 - Seguir la pared se queda dando vueltas alrededor de un obstáculo suelto (el cubo): se cambió a rebotar.
-- Con rebotes recorre la sala y marca paredes, pero en zigzag. el operador prefiere la ruta guiada.
+- Con rebotes recorre la sala y marca paredes, pero en zigzag. El operador prefiere la ruta guiada.
 - Un intento se colgó al salir de la base (el `undock` del SDK no respondía): ahora tiene un límite de 45 s.
 - Se ve en directo: ventana en el portátil y web en `http://<ip del portátil>:8001` (`field_tests/en_directo.py`).
 
 ### P12 · Ruta guiada (girar 90° y avanzar recto hasta notar pared) · FUNCIONA, Da Vinci EN DESARROLLO
 
-Órdenes de el operador: salir de la base; derecha y recto hasta pared; izquierda y recto hasta pared (sala de los
+Órdenes del operador: salir de la base; derecha y recto hasta pared; izquierda y recto hasta pared (sala de los
 dinosaurios); volver por el mismo camino; recto hasta la pared de Da Vinci; izquierda, derecha y derecha, cada vez
 hasta pared (sala de Da Vinci). Frena a 6 cm/s al ver algo a 30 cm y para a 10 cm.
 
@@ -226,7 +226,7 @@ Mejora que sí funciona: **cuadrarse con la pared**. Al llegar a una pared gira 
 
 ## 24/11/2026 · Sesión 5 · Entrada a Da Vinci, piloto nuevo y recorrido completo (robot solo, sin el portátil encima)
 
-Trabajo de a team member con ayuda de una IA, probado con el robot real. Todo con `--sin-ventana` (ver «Problemas»).
+Trabajo con ayuda de una IA, probado con el robot real. Todo con `--sin-ventana` (ver «Problemas»).
 
 ### Coordenadas medidas (odometría, cm; origen = robot recién salido de la base mirando a la sala)
 
@@ -283,7 +283,7 @@ Con el robot real salió de Da Vinci sin quedarse girando en todos los intentos.
 ### Recorrido completo con el robot real (base → dinosaurios → inicio → Da Vinci → base)
 
 Sin choques en todo el recorrido (solo el toque intencionado en la pared del aula). El acoplamiento final falló
-dos veces y al final se acopló solo. Imágenes en `datos/recorridos/` del portátil de a team member (no se suben).
+dos veces y al final se acopló solo. Imágenes en `datos/recorridos/` del portátil de pruebas (no se suben).
 
 ### Problemas del día
 
@@ -305,7 +305,7 @@ dos veces y al final se acopló solo. Imágenes en `datos/recorridos/` del port�
 
 ## 24/11/2026 · Sesión 5 · Circuito con mesas: plano por choques (P15)
 
-el operador rehízo el circuito con mesas tumbadas y cajas (misma forma en L, otras medidas). Lo medido antes en el circuito
+El operador rehízo el circuito con mesas tumbadas y cajas (misma forma en L, otras medidas). Lo medido antes en el circuito
 de cartón ya no vale.
 
 | Prueba | Resultado |
@@ -396,7 +396,7 @@ alcance de los IR (30 cm) entre dos lecturas. Cambios, **sin probar**:
 | Frena según lo que ven los IR de delante, no solo según el plano (mínimo 8 cm/s) | Ahora: 0 choques; se para a 5-10 cm |
 | Se para con una sola lectura si algo está a menos de 10 cm o el lazo va lento (más de 0,5 s) | |
 
-## 01/12/2026 · Rondas con el portátil encima en el portátil de a team member
+## 01/12/2026 · Rondas con el portátil encima
 
 | Prueba o cambio | Resultado |
 |---|---|

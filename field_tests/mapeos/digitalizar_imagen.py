@@ -99,7 +99,7 @@ def main():
     salida = Path(args.imagen).with_suffix(".json")
     salida.write_text(json.dumps({
         "origen": f"Digitalizado de {Path(args.imagen).name} (vuelta real de P15 del 24/11/2026 a {args.distancia:.0f} cm de "
-                  "la pared, 21 m en 679 s, 78 roces; el operador sujetó las paredes). La vuelta no guardó los datos: el "
+                  "la pared, 21 m en 679 s, 78 roces; una persona sujetó las paredes). La vuelta no guardó los datos: el "
                   "camino y los puntos salen de los colores de la imagen, con unos 0,5 cm por píxel.",
         "distancia_cm": args.distancia, "camino_celdas_cm": camino, "puntos_ir": puntos,
         "tramos_rectos_del_camino": [[t[0], round(t[1], 1), round(t[2], 1), round(t[3], 1)] for t in tramos],

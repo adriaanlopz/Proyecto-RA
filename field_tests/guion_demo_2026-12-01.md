@@ -9,8 +9,8 @@ Demostración del producto funcional: es el 90 % de la nota del proyecto. Cada r
 | 1 | Robot y portátil cargados | Robot en la base desde el principio. **Portátil al 100 % y enchufado hasta el último momento**: la ronda con cámara gasta mucho (el 30/11 se quedó sin batería a mitad de ronda: se apagó la webcam y se cortó el Bluetooth) |
 | 2 | Circuito como en el plano | Mesas en su sitio, columna (cubo azul) en (103, 80), base pegada a la pared izquierda (y = 68). Si algo se ha movido, ver «Si algo falla» |
 | 3 | Bluetooth limpio | Reiniciar el robot (botón central 10 s) y volver a ponerlo en la base. Ninguna app de iRobot conectada |
-| 4 | Mapa en directo para el equipo | En el portátil del robot, `ipconfig` para ver la IP; el compañero abre `http://<ip>:8001` en la misma red |
-| 5 | Telegram | Grupo «Robot Vigilante · RA» abierto en un móvil para enseñar los avisos |
+| 4 | Mapa en directo | En el portátil del robot, `ipconfig` para ver la IP; otro equipo de la misma red abre `http://<ip>:8001` en la misma red |
+| 5 | Telegram | Chat de Telegram del proyecto abierto en un móvil para enseñar los avisos |
 | 6 | Cuadrados negros (posibles explosivos) | En las salas, a más de 60 cm del centro de cada sala y a más de 5 cm de las paredes. En Da Vinci, en la esquina más alejada de la entrada |
 
 ## Orden de la demostración

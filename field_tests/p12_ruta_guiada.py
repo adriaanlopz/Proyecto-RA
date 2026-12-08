@@ -308,7 +308,7 @@ async def prueba(robot):
     guiado = Guiado(robot, museo)
     print(f"Batería: {await robot.bateria()} %")
     dibujar(museo, guiado.imagen, None, "Ruta guiada · en directo")
-    print(f"En directo para el equipo (misma wifi): {servir_imagen(guiado.imagen)}")
+    print(f"En directo (misma red wifi): {servir_imagen(guiado.imagen)}")
     try:
         for paso in RUTAS[ARGS.tramo]:
             if robot.levantado:

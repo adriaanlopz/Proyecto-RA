@@ -589,7 +589,7 @@ async def prueba(robot):
     print(f"Batería: {bateria} % · en directo: {mision.vista.url}")
     if mision.g3d:
         mision.g3d.robot(salida_de(museo), bateria=bateria)
-        print(f"Visor 3D para el equipo: {mision.g3d.url}")
+        print(f"Visor 3D: {mision.g3d.url}")
     try:
         await mision.ejecutar()
     finally:

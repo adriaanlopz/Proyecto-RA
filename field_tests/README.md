@@ -79,7 +79,7 @@ Con el robot solo (el portátil en la mesa, por Bluetooth). Estado detallado en 
 |---|---|---|
 | Plano del circuito | `python -m field_tests.plano_circuito` | ✅ Dibuja `museo.json` sobre la cuadrícula de baldosas |
 | **P12 ruta guiada** | `python -m field_tests.p12_ruta_guiada --sin-ventana [--tramo completo/todo/dinosaurios/davinci/davinci-aqui]` | ✅ dinosaurios · ✅ Da Vinci · 🟡 vuelta a la base y acople (`completo`). Empezar acoplado. Girar 90° y recto hasta pared, cuadrándose con cada pared |
-| Vista en directo | La abren solas P12, P15, P16 y P17 | ✅ Ventana y `http://<ip del portátil>:8001` para el equipo |
+| Vista en directo | La abren solas P12, P15, P16 y P17 | ✅ Ventana y `http://<ip del portátil>:8001` desde otro equipo |
 
 ## Hoja de resultados
 
