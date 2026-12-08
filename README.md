@@ -1,137 +1,137 @@
-# Vigilante de museo
+# Museum Patrol Robot
 
-Robot de vigilancia para un museo cerrado. Un iRobot Create 3 con un portátil encima hace de base y de cámara: recorre las salas, memoriza lo que hay en cada una y, en las rondas siguientes, avisa de objetos nuevos, obras que faltan y personas dentro del circuito.
+An autonomous patrol robot for a closed museum. An iRobot Create 3 carries a laptop that acts as its brain and its camera. On the first round it memorises what is in each room. On later rounds it compares what it sees with that reference and reports new objects, missing artworks and people inside the route.
 
-Cada aviso llega a Telegram con foto y ubicación en el plano, y el recorrido se ve en un gemelo digital 3D y en un mapa en directo, accesibles desde cualquier equipo de la misma red.
+Each alert is sent to Telegram with a photo and its position on the floor plan. The route is shown in a live 3D digital twin and a 2D map, both reachable from any device on the same local network.
 
-## Funcionalidades
+## Features
 
-| Función | Descripción | Estado |
+| Feature | Description | Status |
 |---|---|---|
-| Memorizar | La primera ronda guarda las obras de cada sala por posición y tamaño | Probado con el robot real |
-| Objetos nuevos | Detecta objetos sobre el suelo que no estaban en la referencia | Probado con el robot real |
-| Obras retiradas | Detecta obras de la referencia que ya no aparecen | Probado con el robot real |
-| Intrusos | Detecta personas o movimiento dentro del circuito, con YOLOv8n | Probado con la cámara |
-| Persecución por tramos | Sigue a la persona con límites de velocidad, distancia y tiempo | Implementado y probado con el robot real |
-| Esquiva | Replanifica la ruta sobre el plano cuando algo bloquea el camino | Probado con el robot real |
-| Acoplamiento | Vuelve a la base y se acopla, con hasta tres intentos | Probado con el robot real |
-| Avisos | Resumen de la ronda por Telegram, con foto, coordenadas y botones | Implementado |
-| Gemelo digital | Visor 3D y mapa 2D en directo desde la red local | Implementado |
+| Reference round | The first round stores each artwork by position and size | Tested on the real robot |
+| New objects | Detects objects on the floor that were not in the reference | Tested on the real robot |
+| Missing artworks | Detects reference artworks that are no longer there | Tested on the real robot |
+| Intruders | Detects people or motion inside the route, using YOLOv8n | Tested with the camera |
+| Chase by segments | Follows a person within speed, distance and time limits | Implemented, tested on the real robot |
+| Obstacle avoidance | Replans on the floor plan when something blocks the path | Tested on the real robot |
+| Docking | Returns to the charging base, with up to three attempts | Tested on the real robot |
+| Alerts | Round summary on Telegram with photos, coordinates and buttons | Implemented |
+| Digital twin | 3D viewer and 2D map, live on the local network | Implemented |
 
-## Requisitos
+## Requirements
 
-- Python 3.12 o superior.
-- Para el robot real: iRobot Create 3 con Bluetooth, webcam y el SDK `irobot_edu_sdk`.
-- Para los avisos: un bot de Telegram (opcional; sin él, los avisos salen por consola).
+- Python 3.12 or later.
+- For the real robot: an iRobot Create 3 with Bluetooth, a webcam and the `irobot_edu_sdk` package.
+- For alerts: a Telegram bot (optional; without it, alerts are printed to the console).
 
-## Puesta en marcha
+## Setup
 
 ```bash
 python -m venv .venv
 .venv\Scripts\python -m pip install -r requirements.txt
 ```
 
-En macOS o Linux, usar `source .venv/bin/activate` y `python` en lugar de `.venv\Scripts\python`.
+On macOS or Linux, use `source .venv/bin/activate` and `python` instead of `.venv\Scripts\python`.
 
-## Probarlo sin robot
+## Run the simulator
 
-El simulador hace el mapeo y dos rondas sobre un museo de dos salas, en unos segundos:
+The simulator runs the mapping step and two rounds on a two-room museum in a few seconds:
 
 ```bash
 python main.py --simulado --visor
 ```
 
-Las fotos y los planos de cada alerta quedan en `datos/avisos/`, y el informe de cada ronda, en `datos/informes/`. Para abrir el gemelo después de la simulación: `python gemelo/servidor.py` y entrar en http://localhost:8000.
+Photos and floor plans for each alert are saved in `datos/avisos/`, and each round's report in `datos/informes/`. To open the digital twin after a simulated run: `python gemelo/servidor.py`, then go to http://localhost:8000.
 
-## Con el robot real
+## Run with the real robot
 
-1. **Entorno:** describir las salas y paredes en `museo.json` (cm, origen en la base, eje x hacia donde mira el robot al salir). Las salas definen la zona vigilada; todo lo que la cámara ve fuera de ellas se ignora.
-2. **Cámara:** calibrar la webcam con el portátil ya montado (`python vision/calibrar_camara.py`) y medir su altura en `config.py` (`CAMARA_ALTURA_CM`).
-3. **Telegram** (opcional): ver la sección siguiente.
-4. **Ejecutar** con el robot en la base:
+1. **Environment:** describe the rooms and walls in `museo.json` (in cm, origin at the base, x axis pointing where the robot faces when it leaves the base). Rooms define the monitored zone; anything the camera sees outside them is ignored.
+2. **Camera:** calibrate the webcam with the laptop already mounted (`python vision/calibrar_camara.py`) and set its height in `config.py` (`CAMARA_ALTURA_CM`).
+3. **Telegram** (optional): see the section below.
+4. **Run** with the robot on its base:
 
 ```bash
-python main.py --visor                    # memorización y una ronda
-python main.py --solo-rondas --rondas 3   # con la referencia ya guardada
+python main.py --visor                    # memorisation and one round
+python main.py --solo-rondas --rondas 3   # with the stored reference
 ```
 
-Solo un equipo puede conectarse al robot por Bluetooth a la vez; el resto puede usar el simulador.
+Only one computer can connect to the robot over Bluetooth at a time. Other machines can use the simulator.
 
-## Bot de Telegram
+## Telegram bot
 
-El bot envía las alertas (foto, plano y botones «Atendida» y «Es normal») y el informe de cada ronda. También acepta comandos para controlar el robot desde el chat:
+The bot sends alerts (photo, floor plan and the buttons «Atendida» and «Es normal») and the report for each round. Messages, buttons and commands are in Spanish, the language of the museum it simulates. It also accepts commands to control the robot from the chat:
 
-| Comando | Qué hace |
+| Command | Action |
 |---|---|
-| `/estado` | Actividad, sala, batería y alertas pendientes |
-| `/foto` | Foto de lo que ve la cámara en ese momento |
-| `/plano` | Plano con el robot, la ronda y las alertas pendientes |
-| `/alertas` | Alertas pendientes, con sus botones |
-| `/informe` | Informe HTML de la última ronda |
-| `/ronda` | Empieza una ronda (con `--servicio`, el robot espera en la base) |
-| `/parar` · `/seguir` | Detiene el robot donde está y lo reanuda |
-| `/base` | Deja lo que esté haciendo y vuelve a la base |
-| `/ayuda` | Lista de comandos |
+| `/estado` | Current activity, room, battery and pending alerts |
+| `/foto` | Photo of what the camera sees right now |
+| `/plano` | Floor plan with the robot, the route and pending alerts |
+| `/alertas` | Pending alerts, with their buttons |
+| `/informe` | HTML report of the last round |
+| `/ronda` | Starts a round (with `--servicio`, the robot waits on its base) |
+| `/parar` · `/seguir` | Stops the robot where it is, and resumes it |
+| `/base` | Stops the current task and returns to the base |
+| `/ayuda` | Command list |
 
-**Puesta en marcha (unos 10 minutos):**
+**Setup (about 10 minutes):**
 
-1. Crear el bot con @BotFather (`/newbot`) y guardar el token.
-2. Crear un chat o grupo y añadir el bot.
-3. Copiar `.env.example` a `.env` y pegar el token en `TELEGRAM_TOKEN`.
-4. Escribir algo en el chat y ejecutar `python -m field_tests.p08_telegram`, que muestra el `TELEGRAM_CHAT_ID` para copiar en `.env`.
-5. Probar con el museo simulado a velocidad real (x3) y el visor:
+1. Create the bot with @BotFather (`/newbot`) and keep the token.
+2. Create a chat or group and add the bot to it.
+3. Copy `.env.example` to `.env` and paste the token into `TELEGRAM_TOKEN`.
+4. Send a message in the chat and run `python -m field_tests.p08_telegram`, which prints the `TELEGRAM_CHAT_ID` to copy into `.env`.
+5. Test without a robot, using the simulated museum at real speed (x3) and the viewer:
 
 ```bash
 python main.py --simulado --tiempo-real --velocidad 3 --visor
 ```
 
-El archivo `.env` contiene el token del bot y nunca debe subirse al repositorio. `TELEGRAM_AUTORIZADOS` en `.env` limita quién puede dar órdenes al robot.
+`.env` holds the bot token and must never be committed. `TELEGRAM_AUTORIZADOS` in `.env` limits who can give the robot commands.
 
-## Pruebas
+## Tests
 
 ```bash
 python -m unittest discover -s tests -t .
 ```
 
-Cubren geometría, zona vigilada, bot, mando a distancia, adaptador del Create 3 con un SDK simulado, grafo y Dijkstra, cierre de bucle, vigilancia, cámara, persecución, piloto, Telegram, plano, fotos, informes, servidor del visor y la misión completa simulada.
+The suite covers geometry, the monitored zone, the bot, remote control, the Create 3 adapter (with a simulated SDK), the graph and Dijkstra, loop closure, surveillance, the camera, the chase, the driving controller, Telegram, the floor plan, photos, reports, the viewer server and the full simulated mission.
 
-## Estructura
+## Project structure
 
-| Carpeta | Contenido |
+| Folder | Contents |
 |---|---|
-| `main.py` | Arranque: simulado o con el robot, visor y número de rondas |
-| `config.py` | Parámetros (cm, grados, segundos) |
-| `museo.json` | Salas y paredes del entorno real |
-| `nucleo/` | Tipos comunes (pose, marca vista, objeto visto) y geometría |
-| `robot/` | Interfaz del robot, adaptador del Create 3 y piloto reactivo |
-| `vision/` | Cámara, calibración, objetos sobre el suelo, personas con YOLO y movimiento |
-| `mapa/` | Grafo con Dijkstra, localización y cierre de bucle |
-| `gemelo/` | Gemelo digital en JSON, visor 3D web y su servidor |
-| `vigilancia/` | Objetos nuevos y desaparecidos, y su ubicación en el plano |
-| `persecucion/` | Protocolo de persecución (máquina de estados) |
-| `avisos/` | Telegram, consola, textos de los avisos, plano en PNG e informe HTML |
-| `mision/` | Exploración, rondas, máquina de estados y mando a distancia |
-| `simulador/` | Museo, robot y cámara simulados |
-| `tests/` | Pruebas automáticas |
-| `field_tests/` | Pruebas con el robot real y notas de cada sesión |
+| `main.py` | Entry point: simulated or real robot, viewer and number of rounds |
+| `config.py` | Parameters (cm, degrees, seconds) |
+| `museo.json` | Rooms and walls of the real environment |
+| `nucleo/` | Shared types (pose, seen marker, seen object) and geometry |
+| `robot/` | Robot interface, Create 3 adapter and reactive driving controller |
+| `vision/` | Camera, calibration, floor objects, people detection (YOLO) and motion |
+| `mapa/` | Graph with Dijkstra, localisation and loop closure |
+| `gemelo/` | Digital twin in JSON, 3D web viewer and its server |
+| `vigilancia/` | New and missing objects, and their position on the plan |
+| `persecucion/` | Chase protocol (state machine) |
+| `avisos/` | Telegram, console output, alert texts, floor-plan images and HTML reports |
+| `mision/` | Exploration, rounds, mission state machine and remote control |
+| `simulador/` | Simulated museum, robot and camera |
+| `tests/` | Automated tests |
+| `field_tests/` | Test scripts for the real robot, with notes and result images |
 
-## Parámetros de la persecución
+## Chase parameters
 
-| Parámetro | Valor | Motivo |
+| Parameter | Value | Reason |
 |---|---|---|
-| Confirmación | 5 imágenes | Evita falsas alarmas por sombras o cambios de luz |
-| Velocidad máxima | 20 cm/s con portátil; 30 cm/s sin él | Estabilidad del portátil |
-| Distancia de seguimiento | 60 cm por tramo; para a unos 80 cm | Nunca hay contacto |
-| Tiempo máximo | 45 s | Después vuelve a la ronda |
-| Persona perdida | 3 s sin verla: gira 360° buscándola | |
-| Avisos | Al empezar, cada 5 s y al terminar | Saber por dónde huye |
+| Confirmation | 5 images | Avoids false alarms from shadows or light changes |
+| Maximum speed | 20 cm/s with the laptop; 30 cm/s without it | Keeps the laptop stable |
+| Follow distance | 60 cm per segment; stops at about 80 cm | No contact |
+| Time limit | 45 s | Then returns to the round |
+| Person lost | 3 s without seeing them: turns 360° to search | |
+| Alerts | At the start, every 5 s, and at the end | Tells operators where the person is heading |
 
-## Limitaciones conocidas
+## Known limitations
 
-- Los objetos se detectan por contraste con el suelo: uno del mismo color que el suelo no se ve. La distancia y el tamaño suponen que el objeto está apoyado en un suelo plano.
-- No se identifica qué es cada objeto; se compara por su posición y su tamaño.
-- La detección de movimiento solo funciona con el robot parado; mientras persigue, sigue a personas con YOLO y a lo que no tiene nombre por su última posición.
-- El plano del museo se mide a mano y se corrige con los choques del robot. No hay SLAM en la misión real.
-- La misión real no vuelve a la base cuando la batería baja; esa comprobación solo existe en el simulador.
-- La batería del portátil limita la duración de la ronda con cámara.
-- El visor 3D descarga Three.js desde un CDN, así que necesita Internet.
+- Objects are detected by contrast with the floor: an object the same colour as the floor is not seen. Distance and size assume the object rests on a flat floor.
+- The system does not identify what an object is; it compares position and size.
+- Motion detection only works while the robot is stationary. While chasing, it follows people with YOLO and tracks unnamed objects by their last known position.
+- The floor plan is measured by hand and corrected with the robot's collisions. The real mission does not use SLAM.
+- The real mission does not return to the base when the battery runs low; that check exists only in the simulator.
+- The laptop battery limits how long a camera round can last.
+- The 3D viewer loads Three.js from a CDN, so it needs internet access.

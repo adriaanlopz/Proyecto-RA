@@ -19,7 +19,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 
 import config  # noqa: E402
-from pruebas import plano_circuito  # noqa: E402
+from field_tests import plano_circuito  # noqa: E402
 from field_tests.mapa_bordes import cerrar_esquinas, juntar  # noqa: E402
 
 
